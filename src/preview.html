@@ -1,76 +1,78 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">
-<title>澄流 · 离线模拟体验</title>
+<meta name="ql-offline" content="v2"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'none'; object-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; media-src 'none'; worker-src 'none'">
+<title>澄流 2.0 · 四款插件离线体验</title>
 <style>
-*{box-sizing:border-box}html{background:#e7efed}body{margin:0;color:#143b3b;font:14px/1.6 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
-.sim-strip{position:sticky;top:0;z-index:5;background:#153e41;color:white;box-shadow:0 2px 10px #0932390b}
-.sim-controls,.sim-end{width:min(1100px,96%);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.sim-controls{padding:11px 0;font-size:14px}.sim-controls b{color:#a0f1d5}.sim-controls select{font:inherit;font-size:14px;padding:6px 9px;background:#234e51;color:white;border:1px solid #568482;border-radius:9px}
-main{margin:20px auto;width:min(1100px,96%)}.sim-end{font-size:13px;color:#425e61;padding-bottom:30px}
-.sim-end details{width:100%;padding:13px 18px;background:white;border-radius:15px}.sim-end summary{cursor:pointer;font-size:15px;color:#126350;font-weight:600}
-.sim-files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px}
-.sim-files label{display:block;min-width:0}.sim-files button{padding:7px 12px;margin-top:9px;border:1px solid #98bbb5;color:#07594b;background:#eff8f6;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}.sim-files button:focus-visible,.sim-files button:hover{outline:2px solid #138474;outline-offset:2px}.sim-item{min-width:0}.sim-end textarea{display:block;width:100%;padding:10px;margin-top:6px;border:1px solid #cadcd9;border-radius:8px;font:13px/1.5 Consolas,monospace;min-height:155px;background:#f7fbfa}
-@media(max-width:630px){.sim-controls span{display:none}.sim-controls{gap:4px;font-size:13px;padding:9px 0}.sim-controls select{max-width:140px}main{margin:8px auto}.sim-controls label{font-size:0}}
-</style></head>
-<body>
-<div class="sim-strip"><div class="sim-controls"><b>模拟体验 · 非真机</b><span>虚构示例，只在此页面运行。可在页尾取用文件样例。</span>
-<label>模拟场景　<select id="profile" aria-label="模拟场景"><option value="home">5G · 窗边</option><option value="room">5G · 室内</option><option value="lte">4G · 弱信号</option><option value="simple">缺少扩展数据</option><option value="lock">未登录</option><option value="empty">无宿主数据</option></select></label>
-</div></div>
-<main class="container">
-<div class="functions-container"></div>
-</main>
-<div class="sim-end"><details><summary>试用流量报表 · 仅含虚构数据</summary>
-<p>切换场景后，等下次采样或点「取样」。先在窗边记下 A，再选室内、取样并记下 B。也可保存下面的 CSV，在「流量 → 旧表排行」选择报表，练习排序、合并和导出。</p>
-<div class="sim-files">
-<!-- LOCAL_EXAMPLES -->
-</div><p role="status" id="sim-result"></p></details>
-<span>独立模拟页，不是安装文件。样例与浏览器偏好保存在本机环境中，未连接任何真实设备。</span>
-</div>
-<script>
-(function(){
- for(const button of document.querySelectorAll('.sim-files button')){
-   button.addEventListener('click',()=>{
-     const result=document.getElementById('sim-result')
-     const link=document.createElement('a')
-     let url
-     try{
-       const content=button.parentElement.querySelector('textarea').defaultValue
-       url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}))
-       link.download=button.dataset.sample;link.href=url
-       document.body.append(link);link.click()
-       result.textContent='已发起 '+link.download+' 的保存请求，请查看浏览器下载记录。'
-     }catch{
-       result.textContent='当前浏览器无法发起下载。也可从项目的 samples 目录取用同一份样例。'
-     }finally{
-       link.remove()
-       if(url)setTimeout(()=>URL.revokeObjectURL(url),30000)
-     }
-   })
- }
- const selector=document.getElementById('profile')
- let i=0
- function mock(){
-   const profile=selector.value, wave=[0,1,2,1,0,-2,1,-1,0,1,-3,0][i%12]
-   if(profile==='empty'){window.UFI_DATA=undefined;return}
-   if(profile==='lock'){window.UFI_DATA={loginfo:'no'};return}
-   const today=384238317+i*112827
-   const obj={loginfo:'ok',network_type:profile==='lte'?'13':'20',usb_port_switch:'0',wifi_access_sta_num:'3',battery:'72',
-     monthly_rx_bytes:String(8765789031+i*90000),monthly_tx_bytes:'517891023',realtime_rx_thrpt:String(1157426+wave*247421),realtime_tx_thrpt:68072+wave*10321}
-   if(profile==='lte')Object.assign(obj,{lte_rsrp:-114+wave,Lte_snr:1+wave,lte_rsrq:-17,Lte_bands:'3'})
-   else Object.assign(obj,{Z5g_rsrp:(profile==='room'?-104:-83)+wave,Nr_snr:(profile==='room'?7:19)+wave,nr_rsrq:-10,Nr_bands:'41'})
-   if(profile!=='simple'){
-     Object.assign(obj,{daily_data:today,monthly_data:Number(obj.monthly_rx_bytes)+Number(obj.monthly_tx_bytes),cpu_temp:41400+wave*450,mem_usage:63+wave,cpu_usage:15+wave*3,battery_charging:'1',cpuFreqInfo:{}})
-     for(let j=0;j<8;j++)obj.cpuFreqInfo['cpu'+j]={cur:500+j*125+wave*90,max:j<4?1800:2300}
-   }
-   window.UFI_DATA=obj
- }
- selector.addEventListener('change',mock)
- mock()
- setInterval(()=>{if(!document.hidden){i++;mock()}},2000)
-})()
-</script>
-<!-- LOCAL_PAYLOAD -->
+*{box-sizing:border-box}html{color:#19343d;background:#ecf2f2;scroll-padding-top:112px}body{margin:0;font:15px/1.58 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;overflow-wrap:anywhere}
+button,select{font:inherit;color:inherit;cursor:pointer}button{font-weight:600}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #4486b1;outline-offset:3px}
+header{background:linear-gradient(115deg,#112d38,#14484a);color:#fff;padding:23px 0 25px}
+.wrap,.container{margin:0 auto;width:min(96%,1160px)}
+#top{display:flex;align-items:center;justify-content:space-between;gap:22px}
+h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:1px;line-height:1.4}h1 span{font-weight:400;font-size:14px;letter-spacing:.5px;color:#bedddc;margin-left:6px}
+.banner{display:flex;align-items:center;gap:14px}.emblem{display:grid;place-content:center;color:#a5efcf;width:50px;height:50px;border-radius:16px;border:1px solid #5b8b8b}
+.caption{font-size:13px;color:#cce6e5;margin-top:3px}
+.case{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:end}
+.case label{font-size:13px;color:#cde5e4}.case select{display:block;min-height:40px;border:1px solid #6a9999;padding:7px 10px;border-radius:11px;color:#fff;background:#225555;font-weight:600;font-size:14px;margin-top:4px}
+.case span{font-size:13px;font-weight:600;color:#a7f1d8;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.case span:before{content:"";width:7px;height:7px;border:2px solid currentColor;border-radius:50%}
+#tabs{position:sticky;top:0;z-index:3;padding:12px 0 0;background:#ecf2f2}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;gap:4px;padding:5px;margin:0 auto;border-radius:16px;border:1px solid #d4e1e1}
+nav button{display:flex;position:relative;align-items:center;justify-content:center;gap:11px;padding:12px 9px;min-width:0;border:0;border-radius:12px;font-size:15px;background:transparent;color:#4c626b}
+nav button[aria-pressed=true]{background:var(--accent);color:#fff}
+nav button:not([aria-pressed=true]):hover{background:#f0f6f5;color:var(--accent)}
+nav button small{display:none}
+nav svg{width:20px;flex:none}
+.demo-actions{display:flex;gap:12px;font-size:13px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px auto 0;padding:0 4px;color:#536c74}
+.demo-actions div{display:flex;align-items:center;gap:13px}
+.demo-actions button{display:inline-flex;align-items:center;gap:5px;padding:3px 0;color:#19695d;background:transparent;border:0;font-size:13px}
+.demo-actions label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.demo-actions input{margin:0;accent-color:#0a7065}
+main{min-height:300px}.container>div[data-qingliu][hidden]{display:none!important}
+#offline-warning{padding:21px 24px;color:#924721;background:#fff4e7;border-radius:12px;margin:15px 0}
+#examples{margin:16px auto;background:#fff;padding:17px 22px;border:1px solid #dbe5e8;border-radius:16px}
+summary{cursor:pointer;font-size:16px;font-weight:700;color:#19574f}#examples p,footer{font-size:13px;color:#526971;margin-top:8px}
+#examples button{border:1px solid #b8d5d0;padding:9px 12px;background:#f4f9f8;border-radius:9px;color:#0b675b;font-size:13px}
+#examples button:hover{background:#dceeea}
+#materials{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px}
+#materials section{border:1px solid #dee8e7;padding:13px 15px;border-radius:12px;display:grid;align-content:space-between;gap:10px}
+#materials h3{font-size:15px}#materials section p{min-height:42px;margin-top:3px}#materials button{justify-self:start}
+footer{padding:0 3px 28px}
+@media(max-width:850px){nav button{gap:7px;font-size:14px;padding:11px 4px}.case{gap:9px}h1 span{display:none}.emblem{display:none}}
+@media(max-width:700px){
+  header{padding:14px 0}#top{gap:8px}.banner{align-items:flex-start}h1{font-size:21px}.caption{font-size:12px;margin-top:0}
+  .case{display:flex;flex-direction:column-reverse;gap:3px}.case label{font-size:0}.case select{font-size:13px;max-width:146px;margin:0;min-height:38px;padding:5px 8px}.case span{font-size:12px}.case span:before{width:5px;height:5px}
+  nav button{flex-direction:column;gap:2px;padding:8px 2px}nav button span{display:none}nav button small{display:inline;font-size:13px;font-weight:600}
+  #tabs{padding-top:7px}nav{gap:3px;padding:4px}
+  .demo-actions{font-size:12px;gap:6px;margin:8px auto 0}.demo-actions .intro{display:none}.demo-actions button{font-size:12px}
+  #examples{padding:14px 15px}
+}
+@media(max-width:360px){h1{font-size:18px}.caption{font-size:11px}.case select{max-width:130px;font-size:12px}.case span{font-size:11px}nav button small{font-size:12px}}
+</style>
+</head><body>
+<header><div id="top" class="wrap">
+  <div class="banner"><div class="emblem"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" width="32" height="32" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17h6l4-12 7 22 4-14 3 4h4"/></svg></div>
+    <div><h1>澄流 2.0 <span>随身 WiFi 工具</span></h1><p class="caption">四款插件，可分别使用</p></div></div>
+  <div class="case"><span>离线模拟 · 非真机</span>
+    <label>切换设备场景<select id="profile" aria-label="模拟场景">
+      <option value="home">5G · 窗边</option><option value="room">5G · 房间里</option>
+      <option value="lte">4G · 弱信号</option><option value="hot">温度和负载高</option><option value="extra">带账期与开机时长</option>
+      <option value="simple">缺少部分字段</option><option value="denied">读取被拒</option>
+      <option value="zero">日用量全零</option><option value="conflict">用量读数冲突</option><option value="slow">响应延迟</option>
+      <option value="lock">未登录</option><option value="empty">无宿主数据</option>
+    </select></label>
+  </div>
+</div></header>
+<div id="tabs"><nav class="wrap" aria-label="选择独立插件"></nav></div>
+<div class="wrap demo-actions"><div><button type="button" id="get-files">取用练习文件 ↓</button><span class="intro" id="scene-note">当前模拟 4.1.5 的常用字段，所有读数都是虚构的。</span></div><label><input id="combined" type="checkbox">同时展示四款</label></div>
+<main class="container"><div class="functions-container"></div>
+<div id="offline-warning">请在本机解压后用浏览器打开此文件，不要将演示页上传到网络或导入设备。</div></main>
+<section class="wrap"><details id="examples">
+  <summary>练习文件　·　不需要真实账号或设备资料</summary>
+  <p>点下方按钮将练习文件保存在本机，再到对应插件选择文件。演示页也能处理你本地的副本。请勿将虚构数据、样例配置或采样记录应用到真实环境。</p>
+  <div id="materials"></div><p role="status" id="sim-result"></p>
+</details>
+<footer>这是一页离线模拟环境。每个插件有自己的设置，切换插件会遮盖敏感内容并断开演示控制台。没有连接任何真实设备，也不会打开管理后台。演示页不需要安装。</footer></section>
+<!-- FIXTURES -->
+<!-- BUNDLES -->
 </body></html>

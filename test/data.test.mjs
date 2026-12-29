@@ -1,17 +1,17 @@
 import test from 'node:test'
 import a from 'node:assert/strict'
 import {readOnlySnapshot as read,preferences,DEFAULTS,numberIn,seriesState,statistics,basePoint,compareSpots,metricCsv} from '../src/data.mjs'
-test('无宿主、未登录或字段读取失败时不会暴露读数',()=>{
+test('无宿主、未登录、未知或异常对象均不暴露读数',()=>{
   a.equal(read().status,'absent');a.equal(read({}).status,'unknown')
   a.equal(read({loginfo:'no',cpu_temp:39000}).data.temp,null)
-  a.equal(read({get loginfo(){throw Error('unavailable')}}).status,'unknown')
+  a.equal(read(new Proxy({},{getOwnPropertyDescriptor(){throw Error()}})).status,'unknown')
 })
-test('仅访问允许的读数，跳过额外字段',()=>{
+test('白名单读取不获取标识、地址、密钥或历史对象',()=>{
+  const fixture={loginfo:'ok',get iccid(){throw Error('private')},lan_ipaddr:'private'}
   const checks=[]
-  const fixture={get loginfo(){checks.push('loginfo');return 'ok'},get unrelated(){checks.push('unrelated');return 'excluded'}}
-  const result=read(fixture)
+  const result=read(new Proxy(fixture,{get(t,k){checks.push(k);return t[k]},ownKeys(){throw Error('enumerated')}}))
   a.deepEqual(checks,['loginfo'])
-  a.ok(!JSON.stringify(result).includes('excluded'))
+  a.ok(!JSON.stringify(result).includes('private'))
 })
 test('读数为零与缺失、哨兵、非法值区分',()=>{
   for(const x of ['',null,true,undefined,'  ',[],{},NaN,Infinity,'0x80','3e4','25%'])a.equal(numberIn(x),null)
@@ -54,9 +54,9 @@ test('比较与统计只使用有限值，跨制式拒绝下结论',()=>{
   a.equal(statistics([10]).delta,null)
 })
 test('偏好白名单与无效值回退，默认不开提醒、不设预算',()=>{
-  a.deepEqual(preferences({pro:1,period:0,heat:255,ram:12,budget:-1,alarm:'yes',extraPref:'placeholder'}),DEFAULTS)
+  a.deepEqual(preferences({pro:1,period:0,heat:255,ram:12,budget:-1,alarm:'yes',secret:'placeholder'}),DEFAULTS)
   a.equal(preferences({budget:20,pro:true}).budget,20)
-  a.equal(Object.hasOwn(preferences({extraPref:'x'}),'extraPref'),false)
+  a.equal(Object.hasOwn(preferences({secret:'x'}),'secret'),false)
 })
 test('数值报表不把任意文本作为公式写入',()=>{
   const csv=metricCsv([{time:0,x:'=1+1',y:0,z:-100}],[['x','X'],['y','Y'],['z','Z']])

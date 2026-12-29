@@ -1,0 +1,7 @@
+level=info msg="simulation ready"
+level=warning msg="dns lookup timeout"
+level=error msg="connection refused"
+level=info msg="simulation ended"
+[2000/01/01 09:00:00] [STATS] 练习数据 失败数 0
+[2000/01/01 09:00:02] [WARN] 练习提醒
+[2000/01/01 09:00:05] [SYNC] 练习结束

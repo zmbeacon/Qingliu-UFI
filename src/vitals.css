@@ -1,0 +1,11 @@
+.ql-hues{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(214px,100%),1fr));gap:12px}
+.ql-hues label{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:8px;font-size:14px}
+.ql-hues select{grid-column:1/-1;width:100%;min-width:0}
+.ql-hues i{display:inline-block;width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+.ql [data-hue=red]{background:#db452d}
+.ql [data-hue=amber]{background:#bd7503}
+.ql [data-hue=blue]{background:#2763c6}
+.ql [data-hue=bw]{background:linear-gradient(115deg,#2460bc 55%,#fff 56%);box-shadow:0 0 0 1px #8095b8}
+.ql [data-hue=rw]{background:linear-gradient(115deg,#c23629 55%,#fff 56%);box-shadow:0 0 0 1px #ba817b}
+.ql [data-hue=rb]{background:linear-gradient(115deg,#2555c5 50%,#e94b35 51%)}
+@media(forced-colors:active){.ql [data-hue]{outline:1px solid CanvasText}}

@@ -11,6 +11,7 @@ Thumbs.db
 *.tmp
 *.bak
 *.log
+!samples/events.log
 
 # Keep personal material outside the repository
 .env

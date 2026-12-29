@@ -1,6 +1,15 @@
 # 构建与开发
 
-单个入口 `src/main.mjs` 负责四个工作区。`src/data.mjs` 处理已有页面读数，`src/views.mjs` 管理信号、状态与维护界面，`src/traffic.mjs` 负责预算、快照、归档和报表。
+`src/catalog.mjs` 定义四个独立入口。`build.mjs` 按入口单独打包，样式随组件内嵌。模拟页嵌入与 TXT 中逐字节相同的脚本，再配上单独的虚构数据源。
+
+| 代码 | 职责 |
+| --- | --- |
+| `main.mjs`、`data.mjs`、`main.css` | 生命周期、双界面、偏好、数据校验 |
+| `views.mjs`、`details.mjs`、`spots.mjs`、`vitals.mjs` | 位置对照、周边信号、温度、核心频率与页面提醒 |
+| `traffic*.mjs`、`ledger-log.mjs`、`plain-log.mjs` | 整机账本、旧格式、单位换算、日志分类 |
+| `diagnostics.mjs`、`inventory.mjs`、`difference.mjs` | 状态核对、文件清点与匿名差异 |
+| `host.mjs`、`device-read.mjs` | 宿主契约与受限的普通读取模板 |
+| `preview.html`、`demo.mjs`、`traffic-demo.mjs` | 仅供本机预览的模拟器与样例 |
 
 ## 环境与构建
 
@@ -26,7 +35,7 @@ node test/run-suite.mjs
 
 测试在隔离的本地文件环境进行。不要把真实配置、设备报表或地址加入仓库。临时产物仅在 `qa/`，不属于发布清单。
 
-
+单独运行 `node test/soak.mjs` 可以执行默认 6 分钟的实时时钟模拟，先完成构建。模拟基于离线预览副本，按页面可见状态检查采样、区间记录和销毁。
 
 ## 兼容性
 

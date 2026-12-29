@@ -1,0 +1,5 @@
+{
+  "02:00:00:00:00:71": {"up":128, "down":1024, "upUnit":"Mbps", "downUnit":"MB/s"},
+  "02:00:00:00:00:72": {"up":0, "down":2048, "upUnit":"KB/s", "downUnit":"Kbps"},
+  "02:00:00:00:00:73": {"up":64, "down":0, "upUnit":"KB/s", "downUnit":"Mbps"}
+}

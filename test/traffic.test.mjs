@@ -1,21 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  trParseReport, trRank, trCombine, trAnonymousCsv, trRecordCsv, trPoint, trDiff, trBudget, trFormat, trSeries, mountTraffic,
-  trArchiveJson, trRestoreArchive, trVisibleArchives
+  trParseReport, trRank, trCombine, trAnonymousCsv, trLogCsv, trPoint, trDiff, trBudget, trFormat, trSeries, mountTraffic,
+  trArchiveJson, trRestoreArchive, trVisibleArchives, trCsvView, trHistorySlice, trMonthStatus
 } from '../src/traffic.mjs';
 
 const header = '名称,MAC,IP,周期上行(B),周期下行(B),周期合计(B),今日上行(B),今日下行(B),今日合计(B)';
 const rows = [
-  '"A, B",DEVICE-A,ADDRESS-A,101,20,121,1,1,2',
-  '"=attack""\ntext",DEVICE-B,ADDRESS-B,1,1,2,990,20,1010',
-  '虚构样例三,DEVICE-C,ADDRESS-C,3,2,5,3,4,7'
+  '"A, B",00:00:01,192.0.2.5,101,20,121,1,1,2',
+  '"=attack""\ntext",00:00:02,192.0.2.6,1,1,2,990,20,1010',
+  '用户3,00:00:03,192.0.2.7,3,2,5,3,4,7'
 ];
 const sample = ['\uFEFFKANO_TRAFFIC CSV 导出','导出时间,测试,插件版本,vTEST','口径,混合','','== 设备明细 ==',header,...rows,'','== 汇总 ==','设备合计(本周期)上行B,105',''].join('\r\n');
 const base = new Date(2026,6,12,14,0,0).valueOf();
 const point = (data, now = base) => trPoint({ status:'ok', now, data });
 
-test('整机用量按宿主月度字段优先，不重复累加，总量为零仍有效', () => {
+test('CSV 筛选按所选口径排序，合并仍可按原行号查找', () => {
+  const items = trParseReport(sample);
+  items[0].note = 'alpha';
+  assert.equal(trCsvView(items,false,'','Alpha','id').total,121);
+  assert.equal(trCsvView(items,true,'','','up').records[0].item.id,2);
+  assert.equal(trCsvView(items,true,'zero','','down').records.length,0);
+  const combined = trCombine(items,new Set([1,3]));
+  assert.equal(trCsvView(combined,false,'merged','03','id').total,126);
+});
+
+test('月零与分项或今日用量冲突时保留原值、禁算月差，允许核对其他口径', () => {
+  for (const fields of [{monthlyRx:1},{monthlyTx:2},{daily:5},{monthlyRx:0,monthlyTx:0,daily:5}]) {
+    const current = point({monthly:0,...fields});
+    assert.equal(current.monthly,0);
+    assert.equal(current.origin,'月总量');
+    assert.equal(trMonthStatus(current),'conflict');
+    const next = point({monthly:35,daily:10},base+6000);
+    assert.match(trDiff(current,next,'monthly').reason,/冲突/);
+    const restored = trRestoreArchive(trArchiveJson([current,next],[]));
+    assert.equal(trMonthStatus(restored.points[0]),'conflict');
+    assert.match(trLogCsv(restored.points,[]),/月总量（冲突）/);
+    if (fields.daily) assert.equal(trDiff(current,next,'daily').bytes,5);
+    assert.throws(()=>trArchiveJson([current,next],[{field:'monthly',from:base,to:base+6000,bytes:35}]),/冲突/);
+  }
+  assert.equal(trMonthStatus(point({monthly:0,daily:0,monthlyRx:0,monthlyTx:0})),'zero');
+  assert.equal(trMonthStatus(point({monthlyRx:0,monthlyTx:0,daily:5})),'conflict');
+  assert.equal(trMonthStatus(point({monthlyTx:0})),'missing');
+  assert.equal(trMonthStatus(point({monthlyRx:1,monthlyTx:2})),'reported');
+});
+
+test('整机用量按宿主月度字段优先，不重复累加，保留零读数原值', () => {
   assert.equal(point({ monthly:0, monthlyRx:3, monthlyTx:5 }).monthly,0);
   assert.equal(point({ monthlyRx:3,monthlyTx:5 }).monthly,8);
   assert.equal(point({ monthlyRx:3 }).monthly,null);
@@ -57,6 +87,8 @@ test('账期确切且相同才比较', () => {
   assert.equal(trDiff(a,point({...attrs,cycle:22},base+7000),'cycle').bytes,10);
   assert.ok(trDiff(a,point({...attrs,cycleEnd:'2026-08-01'},base+10000),'cycle').reason);
   assert.ok(trDiff(a,point({...attrs,cycleEnd:'2026-02-30'},base+10000),'cycle').reason);
+  const stale = {cycle:15,cycleStart:'2026-06-01',cycleEnd:'2026-06-30'};
+  assert.match(trDiff(point(stale),point(stale,base+5000),'cycle').reason,/不在该账期/);
   assert.equal(point({cycleStart:'private',cycleEnd:'2026-08-01'}).cycleId,'');
 });
 
@@ -81,7 +113,7 @@ test('兼容旧导出九列表格、双引号、逗号、换行与文件头，�
   assert.deepEqual(trRank(data,false).records.map(r=>r.item.id),[1,3,2]);
   assert.deepEqual(trRank(data,true).records.map(r=>r.item.id),[2,3,1]);
   assert.equal(trParseReport(header+'\n'+rows[2]).length,1);
-  assert.doesNotMatch(JSON.stringify(data),/A, B|ADDRESS-|attack|虚构样例三|DEVICE-/);
+  assert.doesNotMatch(JSON.stringify(data),/A, B|192\.0|attack|用户3|00:00/);
 });
 
 test('拒绝异常文件、格式错误、负值、不安全整数和伪合计', () => {
@@ -105,7 +137,7 @@ test('合并保留两种总量并支持独立撤销；旧设备身份与备注�
   assert.equal(trRank(combined,false).total,128);
   assert.equal(trRank(combined,true).total,1019);
   const csv = trAnonymousCsv(original);
-  assert.doesNotMatch(csv,/attack|private|cmd|ADDRESS-|DEVICE-|虚构样例三|[=+@]/);
+  assert.doesNotMatch(csv,/attack|private|cmd|192\.0|00:00|用户3|[=+@]/);
   assert.match(csv,/组1,1,101,20,121,1,1,2/);
   assert.equal(csv.trim().split('\n').length,4);
   assert.throws(()=>trCombine(original,new Set([2])));
@@ -114,7 +146,7 @@ test('合并保留两种总量并支持独立撤销；旧设备身份与备注�
 test('记录导出只包含累计计数与本地时间，不输出额外字段和标识', () => {
   const a = point({monthly:20,daily:2,cycle:15,mac:'private',hostname:'private'});
   const b = point({monthly:28,daily:4,cycle:18},base+5000);
-  const csv = trRecordCsv([a,b],[trDiff(a,b,'monthly')]);
+  const csv = trLogCsv([a,b],[trDiff(a,b,'monthly')]);
   assert.doesNotMatch(csv,/private|mac|hostname/);
   assert.match(csv,/本月,8\r\n/);
   assert.equal(csv.trim().split('\n').length,4);
@@ -272,7 +304,8 @@ test('档案拒绝无效版本、未知字段、重复键、超限、非安全�
     assert.throws(()=>trRestoreArchive(JSON.stringify(v)),String(change));
   }
   for(const text of ['[]','null','{}','{',' ',backup.replace('{','{"version":9,'),backup.replace('{','{"__proto__":{"evil":true},'),
-    backup+' '.repeat(131072),backup.replace('"daily": 0','"daily": 1e999')]) assert.throws(()=>trRestoreArchive(text));
+    backup+' '.repeat(131072),backup.replace('"daily": 0','"daily": 1e999'),backup.replace('"daily": 0','"daily": 1e-999'),
+    backup.replace('"version": 1','"version": 1.00000000000000001')]) assert.throws(()=>trRestoreArchive(text));
   assert.equal(({}).evil,undefined);
 });
 
@@ -286,6 +319,22 @@ test('区间可以重叠，筛选仅过滤排序，不相加，不改变原序',
   assert.deepEqual(trVisibleArchives(archived,'all').map(r=>r.bytes),[90,160,100]);
   assert.deepEqual(trVisibleArchives(archived,'monthly').map(r=>r.bytes),[90,100]);
   assert.deepEqual(archived,records);
+});
+
+test('整机档案按快照日期和区间结束日筛选，口径筛选仅作用于区间，不改变原备份',()=>{
+  const {first,last,segment,backup} = exampleArchive();
+  const tomorrow = new Date(2020,5,13,1).valueOf();
+  const points = [first,last,{...last,time:tomorrow}];
+  const archived = [segment,{field:'monthly',from:last.time,to:tomorrow,bytes:0}];
+  const selected = trHistorySlice(points,archived,'all','2020-06-13','2020-06-13');
+  assert.equal(selected.points.length,1);
+  assert.equal(selected.archived.length,1);
+  assert.equal(selected.archived[0].from,last.time);
+  assert.equal(trHistorySlice(points,archived,'daily').points.length,3);
+  assert.equal(trHistorySlice(points,archived,'daily').archived.length,0);
+  assert.throws(()=>trHistorySlice(points,archived,'all','2020-06-14','2020-06-13'));
+  assert.throws(()=>trHistorySlice(points,archived,'all','2020-02-31'));
+  assert.equal(trArchiveJson(points.slice(0,2),archived.slice(0,1)),backup);
 });
 
 test('确认恢复才覆盖整机记录；坏档案、取消与下载失败均不丢失历史',async t=>{

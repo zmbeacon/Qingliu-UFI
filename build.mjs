@@ -1,30 +1,90 @@
-import {build} from 'esbuild'
-import {readFileSync as read,writeFileSync as write,mkdirSync} from 'node:fs'
-import {createHash} from 'node:crypto'
-import {fileURLToPath} from 'node:url'
-import {dirname} from 'node:path'
+import { build, transform } from 'esbuild'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { filename, plugins } from './src/catalog.mjs'
+
 process.chdir(dirname(fileURLToPath(import.meta.url)))
-const hash=s=>createHash('sha256').update(s).digest('hex')
-const result=await build({
-  entryPoints:['src/main.mjs'],bundle:true,minify:true,legalComments:'none',charset:'utf8',
-  platform:'browser',target:['chrome93','safari15.4','firefox99'],format:'iife',write:false,metafile:true,
-  loader:{'.css':'text'}
-})
-if(Object.keys(result.metafile.inputs).some(s=>!s.startsWith('src/')))throw Error('Unexpected dependency')
-const buildLic=read('vendor/esbuild-MIT.txt','utf8').trim().replaceAll('\r','')
-const js='/* 澄流本地助手 1.0.0 | esbuild 0.25.12\n'+buildLic+'\n*/\n'+result.outputFiles[0].text.trim()
-if(/<\/?script\b|<!--|-->|KANO_PLUGIN_(?:START|END)|kano_disabled/i.test(js))throw Error('不安全的标记，请检查构建结果')
-const name='Qingliu-Local-1.0.0.txt'
-const script='<script>\n'+js+'\n</script>'
-const payload='<!-- [KANO_PLUGIN_START] '+name+' -->\n'+script+'\n<!-- [KANO_PLUGIN_END] '+name+' -->\n'
-mkdirSync('dist',{recursive:true})
-write('dist/'+name,payload)
-const examples=[['usage.csv','流量 · 旧报表练习']].map(([file,label])=>{
-  const src=read('samples/'+file,'utf8').replaceAll('\r\n','\n').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-  return '<div class="sim-item"><label>'+label+'<textarea readonly spellcheck="false">'+src+'</textarea></label><button type="button" data-sample="'+file+'">保存 '+file+'</button></div>'
-}).join('\n')
-const demo=read('src/preview.html','utf8').replace('<!-- LOCAL_EXAMPLES -->',()=>examples).replace('<!-- LOCAL_PAYLOAD -->',()=>script)
-if(!demo.includes(script))throw Error('预览载荷不匹配')
-write('dist/Preview.html',demo)
-console.log('Plugin',name,Buffer.byteLength(payload),'bytes','SHA256',hash(payload))
-console.log('Identical script in simulation',hash(script))
+const text = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+const sha = data => createHash('sha256').update(data).digest('hex')
+const license = text('vendor/esbuild-MIT.txt').trim()
+const targets = ['chrome99', 'safari15.4', 'firefox100']
+const manifest = {}
+const scripts = []
+const entries = {
+  network: ['views', 'mountRadio'],
+  state: ['views', 'mountState', 'vitals'],
+  traffic: ['ledger-log', 'mountLedger', 'traffic'],
+  tools: ['diagnostics', 'mountTools']
+}
+
+mkdirSync('dist/plugins', { recursive: true })
+mkdirSync('qa', { recursive: true })
+
+const styles = {
+  name: 'inline-styles',
+  setup(builder) {
+    builder.onLoad({ filter: /\.css$/ }, async ({ path }) => {
+      const result = await transform(text(path), {
+        loader: 'css', minify: true, target: targets, charset: 'utf8'
+      })
+      return { loader: 'text', contents: result.code.trim() }
+    })
+  }
+}
+
+async function bundle(id, name, contents) {
+  const result = await build({
+    stdin: { contents, resolveDir: process.cwd(), sourcefile: 'entry.mjs', loader: 'js' },
+    platform: 'browser', target: targets, format: 'iife', charset: 'utf8',
+    plugins: [styles], bundle: true, write: false, minify: true, metafile: true,
+    define: { __QL_GROUP__: JSON.stringify(id) }, legalComments: 'none'
+  })
+  const inputs = Object.keys(Object.values(result.metafile.outputs)[0].inputs)
+  if (inputs.some(key => key !== 'entry.mjs' && !key.startsWith('src/'))) {
+    throw new Error('Unexpected dependency in ' + name)
+  }
+  const code = '/* ' + name + ' | 澄流 2.0.0\nesbuild 0.25.12\n' + license + '\n*/\n' +
+    result.outputFiles[0].text.trim()
+  if (/<\/?script\b|<!--|-->|KANO_PLUGIN_(?:START|END)|kano_disabled/i.test(code)) {
+    throw new Error('Invalid script boundary in ' + name)
+  }
+  const script = '<script>\n' + code + '\n</script>'
+  manifest[id] = { scriptSHA256: sha(script), sourceFiles: inputs.filter(k => k.startsWith('src/')) }
+  return script
+}
+
+for (const plugin of plugins) {
+  const [module, mount, css] = entries[plugin.id]
+  const entry = [
+    'import {boot} from "./src/main.mjs";',
+    `import {${mount}} from "./src/${module}.mjs";`,
+    css ? `import extra from "./src/${css}.css";` : 'const extra="";',
+    `boot(${JSON.stringify(plugin)},${mount},extra);`
+  ].join('\n')
+  const name = filename(plugin)
+  const script = await bundle(plugin.id, name, entry)
+  const payload = `<!-- [KANO_PLUGIN_START] ${name} -->\n${script}\n<!-- [KANO_PLUGIN_END] ${name} -->\n`
+  scripts.push(script)
+  writeFileSync('dist/plugins/' + name, payload)
+  Object.assign(manifest[plugin.id], { filename: name, sha256: sha(payload), bytes: Buffer.byteLength(payload) })
+}
+
+// The preview uses the exact released scripts, running against fictional fixtures.
+const files = ['usage.csv', 'events.log', 'readout.txt', 'daily.json', 'traffic_device_limits.json']
+const samples = Object.fromEntries(files.map(file => [file, text('samples/' + file)]))
+const fixture = await bundle('sim', 'Local preview',
+  'import {initDemo} from "./src/demo.mjs";initDemo(' + JSON.stringify(samples) + ');')
+const preview = text('src/preview.html')
+  .replace('<!-- FIXTURES -->', () => fixture)
+  .replace('<!-- BUNDLES -->', () => scripts.join('\n'))
+for (const script of scripts) {
+  if (preview.split(script).length !== 2) throw new Error('Preview script mismatch')
+}
+writeFileSync('dist/Preview.html', preview)
+Object.assign(manifest.sim, { sha256: sha(preview), bytes: Buffer.byteLength(preview) })
+writeFileSync('qa/build.json', JSON.stringify(manifest, null, 2) + '\n')
+for (const [name, item] of Object.entries(manifest)) {
+  console.log(name, item.bytes, 'bytes', item.sha256)
+}

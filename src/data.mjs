@@ -1,10 +1,14 @@
 // 仅从宿主的既有内存对象逐字段读取。绝不枚举或保留整份原始响应。
-export const DEFAULTS=Object.freeze({pro:false,period:5,budget:0,alarm:false,heat:65,ram:90})
+const hasIndicator=typeof __QL_GROUP__==='undefined'||__QL_GROUP__==='state'
+const standardLight=hasIndicator?{midHue:'amber',highHue:'red'}:{}
+const validHue=(value,fallback)=>['amber','blue','red','bw','rw','rb'].includes(value)?value:fallback
+export const DEFAULTS=Object.freeze({pro:false,period:5,budget:0,alarm:false,heat:65,mid:55,ram:90,retain:false,pulse:false,...standardLight})
 export function preferences(obj) {
   const p = obj && typeof obj==='object' ? obj : {}
   const bound = (k,lo,hi) => Number.isFinite(p[k]) && p[k]>=lo && p[k]<=hi ? p[k] : DEFAULTS[k]
   return Object.freeze({pro:p.pro===true,period:[2,5,10,30].includes(p.period)?p.period:5,
-    budget:bound('budget',0,1e6),alarm:p.alarm===true, heat:bound('heat',35,100),ram:bound('ram',50,100)})
+    budget:bound('budget',0,1e6),alarm:p.alarm===true, heat:bound('heat',35,100),mid:Math.min(bound('mid',25,95),bound('heat',35,100)-1),ram:bound('ram',50,100),retain:p.retain===true,pulse:p.pulse===true,
+    ...(hasIndicator?{midHue:validHue(p.midHue,'amber'),highHue:validHue(p.highHue,'red')}:{})})
 }
 export function numberIn(v,min=0,max=Number.MAX_SAFE_INTEGER) {
   if (typeof v==='string') {
@@ -30,15 +34,26 @@ function readBand(value,standard) {
   if(list.some(x=>!numberIn(x.replace(/^[nNbB]/,''),1,511)))return null
   return list.map(x=>standard+x.replace(/^[nNbB]/,'')).join(' + ')
 }
-function cores(raw) {
+function cores(raw,loads) {
   const values=[]
   for(let i=0;i<32;i++) {
     const item=key(raw,'cpu'+i)
-    if(!item||typeof item!=='object')continue
-    const cur=numberIn(key(item,'cur')),max=numberIn(key(item,'max'),1)
-    values.push({id:i,cur,max,pct:cur!==null&&max!==null&&cur<=max?Math.round(100*cur/max):null})
+    const load=numberIn(key(loads,'cpu'+i),0,100)
+    if((!item||typeof item!=='object')&&load===null)continue
+    const cur=numberIn(key(item,'cur'),1),max=numberIn(key(item,'max'),1)
+    values.push({id:i,cur,max,load,pct:cur!==null&&max!==null&&cur<=max?Math.round(100*cur/max):null})
   }
   return values
+}
+function zones(data){
+  if(!Array.isArray(data))return []
+  const valid=[]
+  for(let i=0;i<Math.min(64,data.length);i++){
+    const row=key(data,i), temp=numberIn(key(row,'temp'),0,124000)
+    const name=text(key(row,'type'),/^[A-Za-z0-9_. +()-]{1,44}$/)
+    if(temp!==null)valid.push({name:name||'温区 '+(i+1),temp:temp/1000})
+  }
+  return valid.sort((a,b)=>b.temp-a.temp)
 }
 export function readOnlySnapshot(host) {
   const kind=key(host,'loginfo')
@@ -56,11 +71,17 @@ export function readOnlySnapshot(host) {
   const chosen=network==='5G'?g5:network==='4G'?g4:null
   const temp=n('cpu_temp',1000,160000)
   const date=k=>text(get(k),/^[\d :./-]{4,28}$/)
+  const memf=k=>numberIn(key(get('memInfo'),k),0,2**36)
   const data={
     network,g5,g4,power:chosen?.power??null,snr:chosen?.snr??null,quality:chosen?.quality??null,band:chosen?.band??null,
     temp:temp===null?null:temp/1000, cpu:n('cpu_usage',0,100),
     mem:n('mem_usage',0,100)??numberIn(key(get('memInfo'),'mem_usage_percent'),0,100),
-    cores:cores(get('cpuFreqInfo')), battery:n('battery',0,100)??n('battery_value',0,100)??n('battery_vol_percent',0,100),
+    cores:cores(get('cpuFreqInfo'),get('cpuUsageInfo')), zones:zones(get('cpu_temp_list')),
+    physical:{total:memf('mem_total_kb'),free:memf('mem_available_kb'),used:memf('mem_used_kb'),swap:memf('swap_total_kb'),swapFree:memf('swap_free_kb')},
+    disk:{free:n('internal_available_storage'),total:n('internal_total_storage',1),external:n('external_total_storage',1),externalFree:n('external_available_storage')},
+    supply:{mv:n('voltage_now',100000,50000000),ma:n('current_now',-30000000,30000000),uptime:n('boot_time',0,315360000000)},
+    radioExtra:{n:n('Nr_fcn',1,3279165),l:n('Lte_fcn',0,262143),nWidth:text(get('Nr_bands_widths'),/^[0-9 +.,xXMmhHzZ]{1,36}$/),lWidth:text(get('Lte_bands_widths'),/^[0-9 +.,xXMmhHzZ]{1,36}$/),nPci:n('Nr_pci',0,1007),lPci:n('Lte_pci',0,503),nRssi:n('nr_rssi',-160,-1),lRssi:n('lte_rssi',-160,-1)},
+    battery:n('battery',0,100)??n('battery_value',0,100)??n('battery_vol_percent',0,100),
     charging:bool01(get('battery_charging')),usb:bool01(get('usb_port_switch')),
     // 不读取设备序列号、手机号码、SIM 标识、客户端列表、授权信息或原始版本标识。
     clients:n('wifi_access_sta_num',0,2048),rx:n('realtime_rx_thrpt'), tx:n('realtime_tx_thrpt'),
@@ -81,6 +102,8 @@ export function seriesState() {
   const sample=(host,now=Date.now())=>{
     const {data:d,status}=readOnlySnapshot(host)
     if(status!=='ok'||status!==lastStatus)clear()
+    const last=history[history.length-1]
+    if(last&&(now<last.time||now-last.time>95000))history=[]
     lastStatus=status
     const next=JSON.stringify(d)
     if(next!==signature){lastChange=now;signature=next}
@@ -140,6 +163,7 @@ export function warningText(data,settings) {
   const notes=[]
   if(settings.alarm&&data){
     if(Number.isFinite(data.temp)&&data.temp>=settings.heat)notes.push('温度 '+format(data.temp)+'℃')
+    else if(Number.isFinite(data.temp)&&data.temp>=settings.mid)notes.push('温度预提醒 '+format(data.temp)+'℃')
     if(Number.isFinite(data.mem)&&data.mem>=settings.ram)notes.push('内存 '+format(data.mem)+'%')
   }
   return notes.join(' / ')

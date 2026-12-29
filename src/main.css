@@ -114,7 +114,7 @@ dialog::backdrop{background:#0b212e85}dialog:not([open]){display:none}
 @container ql (max-width:650px){
  .ql-radio-top{grid-template-columns:minmax(0,1fr)}
  .ql-head{padding:12px 13px;gap:7px}.ql-main{padding:12px 11px 0}.ql-footer{padding:13px;font-size:11px}
- .ql-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:0 6px}
+ .ql-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:0 6px}
  .ql-nav button{gap:4px;padding:9px 1px 10px;min-height:43px;font-size:14px}
  .ql-logotype{gap:5px}.ql-logotype span:last-child{display:none}.ql-logotype b{font-size:17px}
  .ql-logo{width:29px;height:29px;border-radius:9px}
@@ -177,3 +177,103 @@ button:disabled{opacity:.66}
  .ql-checks .ql-f strong{font-size:16px}
  .ql-modal-actions button{min-height:42px}
 }
+
+
+.ql [data-rf=on]{background:#dcf7e9;color:#086749;border-color:#86cfaf}.ql [data-rf=off]{background:#e6e9ef;border-color:#cbd2df;color:#354662}
+.ql .ql-accum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ql .ql-accum .ql-data{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ql .ql-accum .ql-data>div{padding:9px;border-color:transparent;background:var(--soft)}
+.ql .ql-accum .ql-data b{font-size:15px}.ql .ql-accum .ql-data span{color:var(--muted);font:12px var(--mono)}
+@container ql (max-width:760px){.ql .ql-accum{grid-template-columns:minmax(0,1fr);gap:10px}.ql .ql-accum .ql-data>div{padding:8px 6px}.ql .ql-accum .ql-data small{font-size:11px}}
+
+
+.ql-safelog{background:var(--soft);max-height:450px;overflow:auto;border-radius:12px}
+.ql-safelog>div{display:grid;grid-template-columns:60px 38px minmax(0,1fr);gap:8px;padding:8px 13px;font-size:13px;border-bottom:1px solid var(--line)}
+.ql-safelog span{white-space:pre-wrap;overflow-wrap:anywhere}
+
+:host([hidden]){display:none!important}
+.ql[data-mode=easy][data-plugin=state]{--brand:#99501e;--soft:#f8f5ef;--tint:#fcf0dc;--ink:#322e28;--line:#eadfce;--muted:#74604c;--warn:#974701}
+.ql[data-mode=easy][data-plugin=traffic]{--brand:#245aa6;--soft:#f1f5fb;--tint:#e3eeff;--ink:#173052;--line:#d7e3f1;--muted:#526782}
+.ql[data-mode=easy][data-plugin=tools]{--brand:#315c6d;--tint:#e3f1f4;--soft:#f2f6f7;--ink:#142f3a;--muted:#526a75;--line:#d7e4e9}
+.ql[data-fold=no] .ql-head{border-radius:20px 20px 0 0;border-bottom:1px solid var(--line)}
+.ql-title{display:flex;align-items:center;gap:11px}
+.ql-title div>span{display:block;font:600 11px/1.45 "Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:1.5px;color:var(--brand)}
+.ql-title h2{font-size:20px;letter-spacing:.2px}
+.ql-title .ql-logo{height:41px;width:41px}
+.ql-overline h3{font-size:18px}.ql-overline>div:first-child{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ql-minor{color:var(--muted);font-size:12px}
+.ql-intro-action{margin-left:auto;flex-wrap:nowrap}.ql-welcome>:nth-child(2){flex:1}
+.ql-head-actions{gap:6px}
+.ql-modal-body{overflow-wrap:anywhere}
+.ql-details{border-radius:13px;border:1px solid var(--line);padding:0 16px;background:var(--paper)}
+.ql-details>summary{padding:14px 0;font-weight:650;color:var(--ink);font-size:15px;line-height:1.55}
+.ql-details>summary::marker{color:var(--brand)}
+.ql-details>summary small{font-weight:400;margin-left:8px}
+.ql-details[open]>summary{border-bottom:1px solid var(--line);margin-bottom:14px}
+.ql-details>.stack{padding-bottom:16px}
+.ql-note{font-size:13px;color:var(--muted)}
+.ql-kv{font-size:14px;display:grid;gap:6px}
+.ql-kv>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 12px;border-radius:9px;background:var(--soft)}
+.ql-kv span{color:var(--muted);font-size:13px}.ql-kv b{font-size:14px;text-align:right}
+.ql .ql-data{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr));gap:9px}
+.ql .ql-data>div{border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:4px;padding:11px}
+.ql .ql-data b{font-size:17px}.ql .ql-data small{line-height:1.4}
+.ql .ql-minilines{padding:10px 0;display:flex;flex-direction:column;gap:7px}
+.ql .ql-minilines>div{display:grid;grid-template-columns:minmax(65px,1fr) minmax(55px,1.2fr) auto;align-items:center;gap:12px;font-size:13px}
+.ql .ql-minilines i{border-radius:4px;height:8px;display:block;background:var(--brand)}
+.ql .ql-minilines span.track{border-radius:4px;height:8px;background:var(--line)}
+.ql button:disabled{opacity:.55}
+.ql #toast{max-width:min(510px,90vw)}
+.ql .ql-seg button{min-height:34px}
+.ql .ql-iconbtn:focus-visible{box-shadow:0 0 0 3px var(--brand);outline:0}
+.ql .ql-theme-token{background:var(--tint);color:var(--brand);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px}
+.ql .ql-pair small{white-space:normal}
+@container ql (max-width:680px){
+ .ql-title{gap:8px}.ql-title h2{font-size:17px}.ql-title .ql-logo{width:34px;height:34px}.ql-title div>span{font-size:10px}
+ .ql-head-actions{gap:0}.ql-head-actions button.ql-iconbtn{min-height:37px;width:32px}
+ .ql .ql-head-actions .ql-seg button{padding:5px 9px}.ql-details{padding:0 13px}
+ .ql-intro-action{margin-left:0}.ql-welcome>:nth-child(2){flex-basis:100%}
+ .ql .ql-overline{align-items:center}.ql-overline>div:first-child{gap:4px}.ql-overline h3{font-size:16px}
+ .ql .ql-data{grid-template-columns:repeat(2,minmax(0,1fr))}.ql .ql-data>div{padding:10px 9px}.ql .ql-data b{font-size:15px}
+ [data-work=network]>.stack>.only-pro.stack{order:4}
+ [data-work=network]>.stack>.ql-details{order:5}
+ .ql .ql-minilines>div{gap:7px}.ql-details>summary small{display:block;margin:2px 0 0 15px}
+}
+@container ql (max-width:406px){
+ .ql .ql-title .ql-logo{display:none}.ql-title h2{font-size:16px}.ql-head{gap:5px}
+ .ql-title div>span{font-size:10px;letter-spacing:1px}
+ .ql-head-actions .ql-iconbtn{width:30px!important}
+ .ql .ql-head-actions .ql-seg button{font-size:13px;padding:5px 8px}
+ .ql .ql-minor{display:none}
+ .ql .ql-samplebar .ql-ico{display:none}
+ .ql .ql-kv>div{flex-wrap:wrap}.ql .ql-kv b{text-align:left}
+}
+@container ql (max-width:317px){.ql .ql-head-actions .ql-seg button{padding:5px;font-size:12px}.ql .ql-head-actions button.ql-iconbtn{width:26px!important}.ql-title h2{font-size:15px}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important}}
+
+.ql-alert-line{display:inline-flex;align-items:center;gap:9px}
+.ql-alert-line i{display:inline-flex;width:12px;height:12px;flex:0 0 12px;border-radius:50%;background:var(--muted)}
+.ql-alert-line [data-light=ok]{background:#098970}.ql-alert-line [data-light=warm]{background:#ca850c}.ql-alert-line [data-light=hot]{background:#db492c}
+@media(prefers-reduced-motion:no-preference){
+  .ql-pulsing{animation:ql-glow 3.2s ease-in-out infinite}
+  @keyframes ql-glow{50%{opacity:.55;transform:scale(.9)}}
+}
+.ql-switch{justify-content:space-between;background:var(--soft);padding:16px;border-radius:13px}
+.ql-past>div{display:flex;gap:2px;height:67px;align-items:flex-end;background:var(--soft);border-radius:10px;padding:5px 9px;margin:5px 0 9px}
+.ql-past i{background:var(--brand);height:10px;flex:1 1 0;min-width:0;border-radius:3px 3px 0 0}
+.ql-raw-cores,.ql-lines{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));max-height:375px;overflow:auto;scrollbar-width:thin}
+.ql-raw-cores>div,.ql-lines>div{background:var(--soft);border-radius:10px;padding:12px 14px;font-size:14px;gap:4px}
+.ql-lines small{display:block;margin-top:3px}
+.ql-raw-cores .stack{gap:4px}
+.ql [data-do=termText]{display:block;margin-top:8px}
+.ql-cores>.muted{margin-bottom:6px}.ql-core{margin:9px 0}.ql-core small{font-size:12px;color:var(--muted)}
+.ql .ql-trend{justify-content:flex-start;gap:6px}.ql-trend .ql-plot{min-height:115px;flex:1;max-height:245px}
+@container ql (max-width:650px){[data-work=network]>.stack>.only-pro.stack{order:6}.ql-overline .ql-samplebar{margin-left:auto}}
+
+.ql-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ql-audit{max-height:430px;overflow:auto;margin-top:12px;scrollbar-width:thin}
+.ql-audit p.danger{color:var(--danger)}
+.ql-audit .stack{gap:9px}
+.ql-audit strong{white-space:normal;word-break:break-all}
+.ql [data-do=usbInfo]:empty,.ql [data-do=connInfo]:empty{display:none}
+@container ql (max-width:580px){.ql-three strong{font-size:14px!important}.ql-three small{font-size:11px!important}.ql-three>.ql-f{padding:8px 6px}}

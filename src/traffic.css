@@ -7,7 +7,7 @@
 .tr-wrap input:not([type=checkbox]),.tr-wrap textarea,.tr-wrap select { min-width:0; max-width:100% }
 .tr-wrap input[type=checkbox] { width:17px; height:17px; min-width:17px; accent-color:var(--brand) }
 .tr-tabs {
-  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; padding:4px;
+  display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; padding:4px;
   background:var(--soft); border:1px solid var(--line); border-radius:14px;
 }
 .tr-wrap .tr-tabs button {
@@ -81,13 +81,94 @@
 .tr-help dl { margin:0 0 3px }
 .tr-help dt { font-weight:600; margin:15px 0 3px; color:var(--ink); font-size:14px }
 .tr-help dd { line-height:1.7; font-size:13.5px; color:var(--muted); margin:0 }
+.trc-tools { margin-top:12px; padding:15px; border:1px solid var(--line); border-radius:14px; background:var(--soft) }
+.trc-tools>details { padding:9px 12px; border:1px solid var(--line); background:var(--paper); border-radius:10px }
+.trc-tools>details>summary { font-size:14px }
+.trc-tools .tr2-cells>div:not(:first-child) { background:var(--paper) }
+.trc-list { max-height:470px; overflow:auto; font-size:13px; padding:0 5px 0 0 }
+.trc-entry { padding:10px 0; display:grid; align-items:center; gap:12px; grid-template-columns:86px minmax(0,1fr) minmax(0,1fr) auto; border-top:1px solid var(--line) }
+.trc-direction strong,.trc-direction small { display:block }
+.trc-direction strong { font-size:15px }
+.trc-sim { margin-top:9px }
+.trc-input { display:grid; grid-template-columns:minmax(0,1fr) minmax(78px,95px); gap:6px; align-items:end }
+.trc-input input,.trc-input select { width:100% }
+.trc-input [aria-invalid=true] { border-color:var(--warn) }
+.trc-size { width:min(100%,260px); font-size:13px }
+.trc-size input { margin-top:5px; display:block }
+.trc-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.trc-speed { padding:13px; gap:8px; color:var(--ink); background:var(--soft); border-radius:11px }
+.trc-speed>strong { font-size:14px }
+.trc-values { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+.trc-values>div { padding:7px 9px; background:var(--paper); border-radius:8px }
+.trc-values strong,.trc-values span { display:block; line-height:1.5 }
+.trc-values span { font-size:12px; color:var(--muted) }
+.trc-time { font-size:16px; color:var(--brand); display:block; margin-top:4px }
+.tr2-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; align-items:end }
+.tr2-controls.tr2-two { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.tr2-controls label,.tr2-trend { display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--muted) }
+.tr2-trend { flex-direction:row; align-items:center; gap:12px }
+.tr2-controls select,.tr2-controls input { width:100% }
+.tr2-controls input[type=date]{ min-height:41px; display:block }
+.tr2-cells { gap:9px }
+.tr2-cells>div { background:var(--soft); padding:11px 13px; border-radius:11px }
+.tr2-cells strong { font-size:16px }
+.tr2-cells>div:first-child { background:var(--tint) }
+.tr2-cells>div:first-child strong { color:var(--brand) }
+.tr2-source { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.tr2-source>div { justify-content:space-between; background:var(--soft); padding:15px; border-radius:12px }
+.tr2-source strong { display:block; padding:0 0 5px; font-size:14px }
+.tr2-help { color:var(--muted); font-size:13px }
+.tr2-help summary { color:var(--brand); width:fit-content; font-size:13px; padding:4px 0 }
+.tr2-help p { margin-top:4px; font-size:13px }
+.tr2-private { unicode-bidi:plaintext; overflow-wrap:anywhere; font-size:13px; color:var(--warn); margin-top:6px }
+.tr2-counter-warning { color:var(--warn); border:1px solid var(--warn); border-left-width:4px; background:var(--paper); font-weight:600 }
+.tr2-days { display:flex; align-items:stretch; height:112px; background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,var(--line) 27px,var(--line) 28px) }
+.tr2-days svg { display:block; width:100%; height:112px; overflow:visible }
+.tr2-days svg path { stroke:var(--brand); stroke-width:2.25; fill:none; stroke-linejoin:round; vector-effect:non-scaling-stroke }
+.tr2-days svg circle { fill:var(--brand) }
+.tr2-months { max-height:350px; overflow:auto; margin-top:8px; padding-right:6px }
+.tr2-month { border-top:1px solid var(--line); padding:6px 0 }
+.tr2-month>summary { font-weight:600 }
+.tr2-month-row { display:grid; grid-template-columns:minmax(224px,1fr) minmax(150px,1.2fr) auto; gap:12px; align-items:center; padding:6px 0 }
+.tr2-month-row button { min-height:32px; padding:5px 8px; font-size:12px }
+.tr2-rollup { margin-top:10px; background:var(--soft); padding:12px; border-radius:11px; gap:8px }
+.tr2-rollup th { background:var(--paper) }
+.tr-wrap [data-trx=companions]>.tr-box { margin-top:8px }
+.tr-wrap [data-trx=similarSet] { width:min(100%,500px) }
+.tr-wrap [data-tr=rankText],.tr-wrap [data-trx=legacyText] { background:var(--soft); padding:12px; border-radius:10px }
+.tr-wrap [data-tr=rankText] button,.tr-wrap [data-trx=legacyText] button { align-self:start }
+.tr2-day { flex:1 1 0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center }
+.tr2-day span { display:block; width:min(80%,38px); background:var(--brand); border-radius:4px 4px 0 0; opacity:.9 }
+.tr2-day.tr2-zero span { height:2px; background:var(--muted) }
+.tr2-day.tr2-missing span { height:100%; background:repeating-linear-gradient(135deg,transparent 0,transparent 4px,var(--line) 4px,var(--line) 5px) }
+.tr2-station>strong { font-size:14px }
+.tr2-station .tr-dev-body strong { font-size:13px }
+.tr-wrap [data-trx=legacyRows] .tr-dev-body .tr2-help { margin-top:4px }
+.tr-wrap [data-trx=legacyRows] .tr-dev-body .tr2-help p { font-size:12px }
+.tr-wrap [data-trx=legacyRows] .tr-dev-body .tr2-help summary { font-size:12px }
+.tr-wrap [data-trx=legacyRows] .tr-choice { line-height:1.6 }
+@container ql (max-width:840px){
+  .tr-tabs { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .tr-tabs button:last-child { grid-column:span 2 }
+}
 @container ql (max-width:720px){
+  .trc-pair { grid-template-columns:minmax(0,1fr) }
+  .trc-entry { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+  .trc-entry button { grid-column:2; grid-row:1; justify-self:end; padding:5px 8px; min-height:33px; font-size:12px }
   .tr-dash { grid-template-columns:minmax(0,1fr) }
+  .tr2-source { grid-template-columns:minmax(0,1fr) }
   .tr-usage { order:-1 }
   .tr-range { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
   .tr-range label:last-child { grid-column:1/-1 }
 }
 @container ql (max-width:620px){
+  .tr2-month-row { grid-template-columns:minmax(0,1fr) auto; gap:6px }
+  .tr2-month-row span { grid-column:1/-1; grid-row:2 }
+  .tr2-controls,.tr2-controls.tr2-two { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .tr2-controls>:last-child:nth-child(odd) { grid-column:1/-1 }
+  .tr2-controls.tr2-two { grid-template-columns:minmax(0,1fr) }
+  .tr2-cells>div { padding:9px 11px }
+  .tr2-day span { width:90% }
   .tr-kpis { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .tr-device { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px }
   .tr-dev-body { grid-column:1/-1; grid-row:2 }
@@ -95,6 +176,13 @@
   .tr-range { grid-template-columns:minmax(0,1fr) }
 }
 @container ql (max-width:430px){
+  .trc-tools { padding:10px; gap:10px }
+  .trc-tools>details,.trc-speed { padding:8px }
+  .trc-input { grid-template-columns:minmax(0,1fr) 84px }
+  .trc-input select,.trc-input input { padding:7px 6px }
+  .trc-direction strong { font-size:13px }
+  .tr2-controls { grid-template-columns:minmax(0,1fr) }
+  .tr2-source>div { padding:12px }
   .tr-wrap .tr-tabs button { font-size:12px; padding:8px 0 }
   .tr-meter { grid-template-columns:85px minmax(0,1fr); gap:10px }
   .tr-speed strong,.tr-kpis strong { font-size:16px }
@@ -107,6 +195,8 @@
   .tr-meter { grid-template-columns:72px minmax(0,1fr) }
 }
 @supports not (container-type:inline-size) {
-  .tr-dash,.tr-device,.tr-range { grid-template-columns:minmax(0,1fr) }
+  .trc-pair,.trc-entry { grid-template-columns:minmax(0,1fr) }
+  .tr2-month-row { grid-template-columns:minmax(0,1fr) }
+  .tr-dash,.tr-device,.tr-range,.tr2-controls,.tr2-controls.tr2-two,.tr2-source { grid-template-columns:minmax(0,1fr) }
   .tr-kpis,.tr-tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }

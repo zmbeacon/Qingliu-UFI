@@ -1,12 +1,12 @@
 {
-  "name": "qingliu-ufi-local",
-  "version": "1.0.0",
+  "name": "qingliu-ufi",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/*.test.mjs",
-    "simulate": "node test/browser.mjs",
+    "test": "node build.mjs && node --test test/*.test.mjs",
+    "simulate": "node build.mjs && node test/browser.mjs",
     "verify": "node test/run-suite.mjs"
   },
   "devDependencies": {
