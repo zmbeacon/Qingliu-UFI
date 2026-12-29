@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'">
+<title>澄流 · 离线模拟体验</title>
+<style>
+*{box-sizing:border-box}html{background:#e7efed}body{margin:0;color:#143b3b;font:14px/1.6 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+.sim-strip{position:sticky;top:0;z-index:5;background:#153e41;color:white;box-shadow:0 2px 10px #0932390b}
+.sim-controls,.sim-end{width:min(1100px,96%);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sim-controls{padding:11px 0;font-size:14px}.sim-controls b{color:#a0f1d5}.sim-controls select{font:inherit;font-size:14px;padding:6px 9px;background:#234e51;color:white;border:1px solid #568482;border-radius:9px}
+main{margin:20px auto;width:min(1100px,96%)}.sim-end{font-size:13px;color:#425e61;padding-bottom:30px}
+.sim-end details{width:100%;padding:13px 18px;background:white;border-radius:15px}.sim-end summary{cursor:pointer;font-size:15px;color:#126350;font-weight:600}
+.sim-files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px}
+.sim-files label{display:block;min-width:0}.sim-files button{padding:7px 12px;margin-top:9px;border:1px solid #98bbb5;color:#07594b;background:#eff8f6;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}.sim-files button:focus-visible,.sim-files button:hover{outline:2px solid #138474;outline-offset:2px}.sim-item{min-width:0}.sim-end textarea{display:block;width:100%;padding:10px;margin-top:6px;border:1px solid #cadcd9;border-radius:8px;font:13px/1.5 Consolas,monospace;min-height:155px;background:#f7fbfa}
+@media(max-width:630px){.sim-controls span{display:none}.sim-controls{gap:4px;font-size:13px;padding:9px 0}.sim-controls select{max-width:140px}main{margin:8px auto}.sim-controls label{font-size:0}}
+</style></head>
+<body>
+<div class="sim-strip"><div class="sim-controls"><b>模拟体验 · 非真机</b><span>虚构示例，只在此页面运行。可在页尾取用文件样例。</span>
+<label>模拟场景　<select id="profile" aria-label="模拟场景"><option value="home">5G · 窗边</option><option value="room">5G · 室内</option><option value="lte">4G · 弱信号</option><option value="simple">缺少扩展数据</option><option value="lock">未登录</option><option value="empty">无宿主数据</option></select></label>
+</div></div>
+<main class="container">
+<div class="functions-container"></div>
+</main>
+<div class="sim-end"><details><summary>试用流量报表 · 仅含虚构数据</summary>
+<p>切换场景后，等下次采样或点「取样」。先在窗边记下 A，再选室内、取样并记下 B。也可保存下面的 CSV，在「流量 → 旧表排行」选择报表，练习排序、合并和导出。</p>
+<div class="sim-files">
+<div class="sim-item"><label>流量 · 旧报表练习<textarea readonly spellcheck="false">名称,MAC,IP,周期上行(B),周期下行(B),周期合计(B),今日上行(B),今日下行(B),今日合计(B)
+例一,,,33202000,2385577000,2418779000,1500000,35600000,37100000
+例二,,,8022000,1205501000,1213523000,3500000,67200000,70700000
+例三,,,2503000,603000000,605503000,150000,264000,414000
+例四,,,112000,37000000,37112000,0,0,0
+</textarea></label><button type="button" data-sample="usage.csv">保存 usage.csv</button></div>
+</div><p role="status" id="sim-result"></p></details>
+<span>独立模拟页，不是安装文件。样例与浏览器偏好保存在本机环境中，未连接任何真实设备。</span>
+</div>
+<script>
+(function(){
+ for(const button of document.querySelectorAll('.sim-files button')){
+   button.addEventListener('click',()=>{
+     const result=document.getElementById('sim-result')
+     const link=document.createElement('a')
+     let url
+     try{
+       const content=button.parentElement.querySelector('textarea').defaultValue
+       url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}))
+       link.download=button.dataset.sample;link.href=url
+       document.body.append(link);link.click()
+       result.textContent='已发起 '+link.download+' 的保存请求，请查看浏览器下载记录。'
+     }catch{
+       result.textContent='当前浏览器无法发起下载。也可从项目的 samples 目录取用同一份样例。'
+     }finally{
+       link.remove()
+       if(url)setTimeout(()=>URL.revokeObjectURL(url),30000)
+     }
+   })
+ }
+ const selector=document.getElementById('profile')
+ let i=0
+ function mock(){
+   const profile=selector.value, wave=[0,1,2,1,0,-2,1,-1,0,1,-3,0][i%12]
+   if(profile==='empty'){window.UFI_DATA=undefined;return}
+   if(profile==='lock'){window.UFI_DATA={loginfo:'no'};return}
+   const today=384238317+i*112827
+   const obj={loginfo:'ok',network_type:profile==='lte'?'13':'20',usb_port_switch:'0',wifi_access_sta_num:'3',battery:'72',
+     monthly_rx_bytes:String(8765789031+i*90000),monthly_tx_bytes:'517891023',realtime_rx_thrpt:String(1157426+wave*247421),realtime_tx_thrpt:68072+wave*10321}
+   if(profile==='lte')Object.assign(obj,{lte_rsrp:-114+wave,Lte_snr:1+wave,lte_rsrq:-17,Lte_bands:'3'})
+   else Object.assign(obj,{Z5g_rsrp:(profile==='room'?-104:-83)+wave,Nr_snr:(profile==='room'?7:19)+wave,nr_rsrq:-10,Nr_bands:'41'})
+   if(profile!=='simple'){
+     Object.assign(obj,{daily_data:today,monthly_data:Number(obj.monthly_rx_bytes)+Number(obj.monthly_tx_bytes),cpu_temp:41400+wave*450,mem_usage:63+wave,cpu_usage:15+wave*3,battery_charging:'1',cpuFreqInfo:{}})
+     for(let j=0;j<8;j++)obj.cpuFreqInfo['cpu'+j]={cur:500+j*125+wave*90,max:j<4?1800:2300}
+   }
+   window.UFI_DATA=obj
+ }
+ selector.addEventListener('change',mock)
+ mock()
+ setInterval(()=>{if(!document.hidden){i++;mock()}},2000)
+})()
+</script>
+<script>
+/* 澄流本地助手 1.0.0 | esbuild 0.25.12
+MIT License
+
+Copyright (c) 2020 Evan Wallace
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+(()=>{var Et=Object.freeze({pro:!1,period:5,budget:0,alarm:!1,heat:65,ram:90});function Lt(t){let e=t&&typeof t=="object"?t:{},n=(i,a,l)=>Number.isFinite(e[i])&&e[i]>=a&&e[i]<=l?e[i]:Et[i];return Object.freeze({pro:e.pro===!0,period:[2,5,10,30].includes(e.period)?e.period:5,budget:n("budget",0,1e6),alarm:e.alarm===!0,heat:n("heat",35,100),ram:n("ram",50,100)})}function ot(t,e=0,n=Number.MAX_SAFE_INTEGER){if(typeof t=="string"){if(t=t.trim(),!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(t)||t.length>30)return null;t=Number(t)}return Number.isFinite(t)&&t>=e&&t<=n?t:null}function vt(t,e){try{return t&&Object.prototype.hasOwnProperty.call(t,e)?t[e]:void 0}catch{return}}var At=(t,e=/^[\w .-]{1,64}$/)=>(typeof t=="number"&&Number.isFinite(t)&&(t=String(t)),typeof t!="string"||!e.test(t.trim())||/^(?:unknown|undefined|null|n\/a|none|[-.]+)$/i.test(t.trim())?null:t.trim()),Kt=t=>t===1||t==="1"||t===!0?!0:t===0||t==="0"||t===!1?!1:null;function Me(t,e){let n=At(t,/^[nNbB]?\d{1,3}(?:[+,/ ][nNbB]?\d{1,3}){0,4}$/);if(!n)return null;let i=n.split(/[+,/ ]/);return i.some(a=>!ot(a.replace(/^[nNbB]/,""),1,511))?null:i.map(a=>e+a.replace(/^[nNbB]/,"")).join(" + ")}function Ce(t){let e=[];for(let n=0;n<32;n++){let i=vt(t,"cpu"+n);if(!i||typeof i!="object")continue;let a=ot(vt(i,"cur")),l=ot(vt(i,"max"),1);e.push({id:n,cur:a,max:l,pct:a!==null&&l!==null&&a<=l?Math.round(100*a/l):null})}return e}function Te(t){let e=vt(t,"loginfo"),n=!t||typeof t!="object"?"absent":e==="ok"?"ok":e==null||e===""?"unknown":"locked",i=n==="ok"?t:null,a=g=>vt(i,g),l=(g,S,T)=>ot(a(g),S,T),c=At(a("network_type"))?.toUpperCase(),p=["20","5G","NR","NR5G","5G NSA","5G SA"].includes(c)?"5G":["13","4G","LTE","LTE-A","4G+"].includes(c)?"4G":null,r=(g,S,T,$,M)=>({power:l(g,-156,-30),snr:l(S,-40,60),quality:l(T,-45,10),band:Me(a($),M)}),o=r("Z5g_rsrp","Nr_snr","nr_rsrq","Nr_bands","N"),x=r("lte_rsrp","Lte_snr","lte_rsrq","Lte_bands","B"),v=p==="5G"?o:p==="4G"?x:null,b=l("cpu_temp",1e3,16e4),w=g=>At(a(g),/^[\d :./-]{4,28}$/),s={network:p,g5:o,g4:x,power:v?.power??null,snr:v?.snr??null,quality:v?.quality??null,band:v?.band??null,temp:b===null?null:b/1e3,cpu:l("cpu_usage",0,100),mem:l("mem_usage",0,100)??ot(vt(a("memInfo"),"mem_usage_percent"),0,100),cores:Ce(a("cpuFreqInfo")),battery:l("battery",0,100)??l("battery_value",0,100)??l("battery_vol_percent",0,100),charging:Kt(a("battery_charging")),usb:Kt(a("usb_port_switch")),clients:l("wifi_access_sta_num",0,2048),rx:l("realtime_rx_thrpt"),tx:l("realtime_tx_thrpt"),monthlyRx:l("monthly_rx_bytes"),monthlyTx:l("monthly_tx_bytes"),daily:l("daily_data"),monthly:l("monthly_data"),cycle:l("billing_cycle_data"),cycleStart:w("billing_cycle_start"),cycleEnd:w("billing_cycle_end")};return Number.isInteger(s.clients)||(s.clients=null),{data:s,status:n}}function Zt(t){let e=t.filter(Number.isFinite);return e.length?{n:e.length,min:Math.min(...e),max:Math.max(...e),mean:e.reduce((n,i)=>n+i,0)/e.length,delta:e.length>1?e[e.length-1]-e[0]:null}:{n:0,min:null,max:null,mean:null,delta:null}}function Wt(){let t=[],e="",n=0,i="",a="",l=()=>{t=[],e="",n=0,i="",a=""};return{sample:(p,r=Date.now())=>{let{data:o,status:x}=Te(p);(x!=="ok"||x!==a)&&l(),a=x;let v=JSON.stringify(o);return v!==e&&(n=r,e=v),x==="ok"&&(i!==o.network&&(t=t.map(b=>({...b,power:null,snr:null,quality:null})),i=o.network),t=[...t,{time:r,power:o.power,snr:o.snr,quality:o.quality,temp:o.temp,mem:o.mem,cpu:o.cpu,rx:o.rx,tx:o.tx}].slice(-60)),{now:r,data:o,history:t,status:x,still:r-n>=6e4}},clear:l}}function Qt(t,e){if(!t?.network||!Number.isFinite(t.power))return null;let{network:n,power:i,snr:a,quality:l,band:c}=t;return{time:e,network:n,power:i,snr:a,quality:l,band:c}}function Yt(t,e){if(!t||!e)return"先在当前位置记下 A，再换个位置，等后台读数变化后记下 B。";if(t.network!==e.network)return"网络制式已改变，两次读数不宜直接比较。";let n=e.power-t.power,i=Number.isFinite(e.snr)&&Number.isFinite(t.snr)?"，信噪比变化 "+jt(e.snr-t.snr)+" dB":"";return"B 相比 A，接收功率"+(n===0?"相同":(n>0?"增加 ":"降低 ")+bt(Math.abs(n))+" dB")+i+"。"+(t.band!==e.band?"频段有变化，比较仅供参考。":"瞬时信号不能代表上网速度。")}var bt=(t,e=1)=>Number.isFinite(t)?String(Number(t.toFixed(e))):"—",jt=t=>Number.isFinite(t)?(t>0?"+":"")+bt(t):"—",st=t=>new Date(t).toLocaleTimeString("zh-CN",{hour12:!1,hour:"2-digit",minute:"2-digit",second:"2-digit"});function Xt(t,e){let n=[["页面时间(UTC)",...e.map(i=>i[1])].join(",")];for(let i of t)n.push([new Date(i.time).toISOString(),...e.map(([a])=>Number.isFinite(i[a])?i[a]:"")].join(","));return"\uFEFF"+n.join(`\r
+`)+`\r
+`}function te(t,e){let n=c=>Number.isFinite(c)?String(c):"",i=c=>["4G","5G"].includes(c.network)?c.network:"",a=c=>typeof c.band=="string"&&/^[NB]\d{1,3}(?: \+ [NB]\d{1,3}){0,4}$/.test(c.band)?c.band:"",l=[["位置","本页时间(UTC)","制式","频段","接收功率(dBm)","信噪比(dB)","参考信号质量(dB)"]];for(let[c,p]of[["A",t],["B",e]])p&&l.push([c,new Date(p.time).toISOString(),i(p),a(p),n(p.power),n(p.snr),n(p.quality)]);return"\uFEFF"+l.map(c=>c.join(",")).join(`\r
+`)+`\r
+`}function ee(t,e){let n=null,i=null;for(let a of t)Number.isFinite(a[e])&&((!n||a[e]<n[e])&&(n=a),(!i||a[e]>i[e])&&(i=a));return{min:n?.time??null,max:i?.time??null}}function Mt(t,e){let n=[];return e.alarm&&t&&(Number.isFinite(t.temp)&&t.temp>=e.heat&&n.push("温度 "+bt(t.temp)+"℃"),Number.isFinite(t.mem)&&t.mem>=e.ram&&n.push("内存 "+bt(t.mem)+"%")),n.join(" / ")}var ne={wave:"M2 13h4l3-9 5 16 3-10 2 3h3",network:"M2 7.8Q12-.4 22 7.8M5 11.5q7-6 14 0M8.5 15.2Q12 12 15.5 15.2M12 19h.01",state:"M3 4h18v15H3zM4 12h4l2-5 4 10 2-5h4",traffic:"M4 19V9m5 10V4m6 15V8m5 11V1",tools:"M20 6a6 6 0 0 1-7 7l-7.5 7.5a2 2 0 0 1-3-3L10 10a6 6 0 0 1 8-7l-4 4 2.5 2.5Z",tune:"M4 6h3m6 0h7M4 18h7m6 0h3M4 12h9m5 0h2M7 6a3 3 0 1 0 6 0 3 3 0 0 0-6 0M11 18a3 3 0 1 0 6 0 3 3 0 0 0-6 0M13 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0",help:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9c0-5 9-3.5 5.5.5L12 12v1m0 4h.01",down:"M5 9l7 7 7-7",close:"M5 5l14 14M19 5 5 19",arrow:"M4 12h15m-6-6 6 6-6 6",energy:"M14 2 5 14h6l-1 8 9-12h-6Z",home:"M3 11l9-8 9 8m-2-1v10h-5v-6h-4v6H5V10",record:"M12 2a8 8 0 0 1 8 8c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 8-8Zm3 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",file:"M5 3h9l5 5v13H5zM14 3v6h5M9 12h6M9 16h5",safe:"M12 2 3 6v6q1 7 9 10 8-3 9-10V6Zm-4 10 3 3 5-6",pause:"M7 5v14M17 5v14",play:"M7 4l12 8-12 8Z",sample:"M20 6v5h-5M4 18v-5h5M20 11a8 8 0 0 0-14-5M4 13a8 8 0 0 0 14 5"};function _(t,e=18){return`<svg class="ql-ico" aria-hidden="true" width="${e}" height="${e}" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${ne[t]||ne.wave}"/></svg>`}var B=(t,e)=>t.querySelector('[data-q="'+e+'"]'),N=(t,e,n)=>{let i=B(t,e);i&&i.textContent!==String(n)&&(i.textContent=n)},Ne=t=>'data-q="'+t+'"',W=(t,e="")=>Number.isFinite(t)?bt(t)+e:"—",Q=(t,e)=>`<div class="ql-f"><small>${e}</small><strong ${Ne(t)}>—</strong></div>`,nt=(t,e)=>`<div class="ql-na"><div class="between"><strong>${t}</strong><span>暂不支持</span></div><p>${e}</p></div>`,lt=(t,e,n="")=>`<button type="button" data-q="${t}" class="${n}">${e}</button>`,Ct=t=>t==="mem"?"#bd8227":t==="cpu"?"#9074d6":"var(--brand)";function se(t,e,n=""){return`<div class="panel ql-trend"><div class="between"><div class="title">${e}</div><div class="ql-seg" role="group" aria-label="选择指标">${t.map(([i,a])=>`<button type="button" data-line="${i}">${a}</button>`).join("")}</div></div>
+  <div class="between muted ql-legend"><span data-q="seriesLabel"></span><span data-q="count"></span></div>
+  <div class="ql-plot"><svg viewBox="0 0 500 116" preserveAspectRatio="none" role="img" data-q="chart"><path d="M0 12H500M0 58H500M0 104H500" stroke="var(--line)" stroke-dasharray="4 5" fill="none"/>
+  <path data-q="shade" opacity=".09" /><path data-q="curve" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" fill="none"/></svg><span data-q="endpt"></span><span class="muted" data-q="empty"></span></div>
+  <div class="between ql-axis"><small data-q="first"></small><small data-q="last"></small></div>
+  <div class="ql-fields">${Q("min","最低")}${Q("mean","平均")}${Q("max","最高")}${Q("delta","首尾变化")}</div>
+  <p class="ql-extrema muted" data-q="peakTimes"></p>
+  <div class="row ql-export">${lt("report",_("file",15)+"导出读数")+n}</div></div>`}function le(t,e,n,i){let a=e[0][0],l=[],c=(p=l)=>{l=p;let[,r,o,x]=e.find(z=>z[0]===a),v=p.map(z=>z[a]),b=Zt(v);for(let z of t.querySelectorAll("[data-line]"))z.setAttribute("aria-pressed",String(z.dataset.line===a));let w=n.isPro()?x:r,s=ee(p,a);N(t,"peakTimes",b.n<2?"":b.min===b.max?"本段读数相同，未见变化。":"最低读数出现在 "+st(s.min)+"，最高读数出现在 "+st(s.max)+"。");let g=v.map((z,U)=>({v:z,i:U})).filter(z=>Number.isFinite(z.v)),S=z=>W(z,o==="dBm"?" dBm":o==="dB"?" dB":o);N(t,"seriesLabel",w+" · "+o),N(t,"count","最近 "+b.n+" 个有效读数"),N(t,"first",g.length?st(p[g[0].i].time):""),N(t,"last",g.length>1?st(p[g[g.length-1].i].time):"");for(let z of["min","mean","max"])N(t,z,S(b[z]));N(t,"delta",b.delta===null?"—":jt(b.delta)+(o==="dBm"?" dB":o==="%"?" 个点":o));let T=Math.max(4,(b.max??0)-(b.min??0)),$=((b.max??0)+(b.min??0))/2,M=[],C=[];for(let[z,U]of v.entries()){if(!Number.isFinite(U)){C.length&&M.push(C),C=[];continue}C.push([p.length>1?+(8+z*484/(p.length-1)).toFixed(2):250,+(58-44*(U-$)/T).toFixed(2)])}C.length&&M.push(C);let y=M.map(z=>"M"+z.join("L")+(z.length===1?"l.2 0":"")).join(""),R=M.map(z=>"M"+z.join("L")+"V112H"+z[0][0]+"Z").join("");B(t,"curve").setAttribute("d",y),B(t,"curve").setAttribute("stroke",Ct(a)),B(t,"shade").setAttribute("d",R),B(t,"shade").setAttribute("fill",Ct(a));let j=B(t,"endpt"),V=M.length?M[M.length-1].slice(-1)[0]:null;j.hidden=!V,V&&(j.style.left=V[0]/5+"%",j.style.top=V[1]/1.16+"%",j.style.background=Ct(a)),N(t,"empty",b.n===0?"还没有可用读数":b.n===1?"等待下一次本页读数":""),B(t,"chart").setAttribute("aria-label",w+"，最低 "+S(b.min)+"，最高 "+S(b.max)),B(t,"report").disabled=!e.some(([z])=>p.some(U=>Number.isFinite(U[z])))};for(let p of t.querySelectorAll("[data-line]"))p.onclick=()=>{a=p.dataset.line,c()};return B(t,"report").onclick=async()=>{let p=Xt(l,e.map(([r,,o,x])=>[r,x+" ("+o+")"]));await n.confirm("导出本页读数？","CSV 仅含页面采样时间和各项数值。不含设备标识。请将文件保存在自己的设备上。","下载 CSV")&&n.download(i,p,"text/csv;charset=utf-8")},{render:c,reset(){a=e[0][0],c()}}}var ae=[["power","信号","dBm","接收功率 RSRP"],["snr","清晰度","dB","信噪比 SINR"],["quality","质量","dB","参考信号质量 RSRQ"]],re=[["temp","温度","℃","CPU 温度"],["mem","内存","%","内存占用"],["cpu","处理器","%","CPU 使用率"]],ie=t=>`<div class="panel"><h3>${t==="g4"?"4G · LTE":"5G · NR"} 后台字段</h3><div class="ql-fields">${Q(t+"band","频段")+Q(t+"power","RSRP")+Q(t+"snr","SINR")+Q(t+"quality","RSRQ")}</div></div>`;function $e(t){return t===null?"暂无信号读数":t>=-85?"信号较强":t>=-100?"信号适中":t>=-110?"信号偏弱":"信号较弱"}function de(t,e){t.innerHTML=`<div class="stack">
+  <div class="only-pro classic"><strong>射频性能增强</strong><span>仅读取信号，不探测增强开关</span></div>
+  <div class="ql-radio-top">
+   <div class="ql-hero">
+    <div class="between"><span class="ql-eyebrow">${_("network",17)} 接收信号</span><span class="ql-net" data-q="type"></span></div>
+    <div class="ql-gauge-row"><div class="ql-arc"><svg viewBox="0 0 196 122" aria-hidden="true"><path d="M17 99A81 81 0 0 1 179 99" stroke="#ffffff2b" stroke-width="11" stroke-linecap="round" fill="none"/><path data-q="arc" d="M17 99A81 81 0 0 1 179 99" stroke="#8af0ce" stroke-width="11" pathLength="100" stroke-linecap="round" fill="none"/></svg><div><strong data-q="power">—</strong><small>dBm</small></div></div>
+    <div class="ql-grade"><strong data-q="grade"></strong><span data-q="band"></span></div></div>
+    <div class="ql-hero-footer"><span>越接近 0，接收越强</span><span>强弱为粗略参考</span></div>
+   </div>
+   <div class="panel ql-snapshot">
+    <div class="between"><h3>连接概况</h3><span class="chip">后台读数</span></div>
+    <div class="ql-fields">${Q("snr",'清晰度<span class="only-pro"> · SINR</span>')+Q("quality",'信号质量<span class="only-pro"> · RSRQ</span>')+Q("clients","Wi-Fi 设备")+Q("battery","剩余电量")}</div>
+    <p class="muted" data-q="advice"></p>
+   </div>
+  </div>
+  <div class="ql-radio-bottom">
+    ${se(ae,"信号变化")}
+    <div class="panel ql-compare"><div class="between"><h3>${_("record")} 比一比放哪儿</h3>${lt("wipe","清空","plain")}</div><p class="muted">在两个位置分别记一次。先等后台读数稳定，不用断网或测速。</p>
+    <div class="ql-pair">${["a","b"].map(r=>`<div><div><b>位置 ${r.toUpperCase()}</b><small data-q="${r}time">未记录</small></div><strong data-q="${r}power">—</strong>${lt(r,"记下 "+r.toUpperCase(),r==="a"?"primary":"")}</div>`).join("")}</div>
+    <div class="hint" data-q="cmp" aria-live="polite"></div>
+    <div class="ql-pair-tools" hidden data-q="pairTools">${lt("exportPair",_("file",15)+"导出位置对比")}</div></div>
+  </div>
+  <div class="only-pro stack"><div class="cols">${ie("g5")+ie("g4")}</div>
+  <div class="panel stack"><h3>射频增强面板 · TurboACC</h3><p class="muted">同一射频控制已合并。以下为原功能对照，没有发送指令。不同频段的后台旧值可能同时存在。</p>
+  ${nt("射频增强 / 测速锁","依赖调制解调器指令与系统权限。读数只能帮助比位置，不能证明增强已开启。")}
+  ${nt("TCP 缓冲、拥塞算法与 DNS 缓存","修改内核参数或系统属性需要特权。此处不更改网络栈，预设值也不代表设备当前值。")}
+  ${nt("硬件加速状态","此项依赖硬件控制权限。流量页可查看整机速率，无法据此确认硬件加速是否生效。")}
+  ${nt("一键加速、恢复节能、开机自启","批量写入和自启依赖设备权限。设置中的还原仅管本插件偏好。")}</div></div></div>`;let n=le(t,ae,e,"qingliu-signal.csv"),i=null,a=null,l=null;function c(){for(let[r,o]of[["a",a],["b",l]])N(t,r+"time",o?o.network+" · "+st(o.time)+(o.snr!==null?" · "+W(o.snr," dB"):""):"未记录"),N(t,r+"power",o?W(o.power," dBm"):"—"),N(t,r,o?"重记 "+r.toUpperCase():"记下 "+r.toUpperCase()),B(t,r).disabled=!i,B(t,r).classList.toggle("primary",r==="a"?!a:!!a&&!l);N(t,"cmp",i||a||l?Yt(a,l):"需要可识别的 4G 或 5G 制式及对应信号值。"),B(t,"wipe").disabled=!a&&!l,B(t,"pairTools").hidden=!(a&&l)}B(t,"exportPair").onclick=async()=>{if(!a||!l)return;let r=te(a,l);await e.confirm("导出 A、B 两次读数？","仅导出两次取样的时间、网络制式、频段和信号数值。不记录地理位置。","下载 CSV")&&e.download("qingliu-positions.csv",r,"text/csv;charset=utf-8")};for(let r of["a","b"])B(t,r).onclick=async()=>{if(!i)return;(r==="a"?l:a)?.time===i.time&&e.fresh();let o=i;o&&((r==="a"?a:l)&&!await e.confirm("替换位置 "+r.toUpperCase()+" 的读数？","仅覆盖本次比较中的一个位置，其他读数保留。","替换")||(r==="a"?a=o:l=o,c()))};B(t,"wipe").onclick=async()=>{await e.confirm("清空两个位置的记录？","不会清空趋势曲线或改变网络设置。","清空")&&(a=null,l=null,c())};function p(r){let o=r.data;i=Qt(o,r.now),N(t,"type",o.network||"制式未知"),N(t,"power",W(o.power)),N(t,"grade",$e(o.power)),N(t,"band",o.band?"频段 "+o.band:"频段未提供");let x=B(t,"arc");x.style.visibility=o.power===null?"hidden":"visible",x.setAttribute("stroke-dasharray",Math.max(2,Math.min(100,(o.power+140)/.8))+" 100"),N(t,"clients",W(o.clients," 台")),N(t,"battery",W(o.battery,"%")),N(t,"snr",W(o.snr," dB")),N(t,"quality",W(o.quality," dB")),N(t,"advice",o.power===null?"当前后台未提供对应信号。没有主动查询设备。":o.snr!==null&&o.snr<3?"干扰可能较多，可比较开阔位置的信噪比。":o.power<-105?"可以比较窗边与室内，保持通风并避开阳光直晒。":"信号强度和网速是两回事。比较同一制式下的不同位置更有意义。");for(let v of["g5","g4"])for(let b of["power","snr","quality","band"])N(t,v+b,b==="band"?o[v][b]||"—":W(o[v][b],b==="power"?" dBm":" dB"));n.render(r.history),c()}return{update:p,reset:n.reset}}function It(t,e,n){return`<div class="panel ql-vital"><div class="ql-meter" data-q="${t}Ring"><div><b data-q="${t}">—</b><small>${n}</small></div></div><div><h3>${e}</h3><div class="muted" data-q="${t}Text">暂无数据</div></div></div>`}function ce(t,e){t.innerHTML=`<div class="stack">
+  <div class="only-pro classic"><strong>温度内存监管</strong><span>温度球和内存球仅显示状态</span></div>
+  <div class="ql-vitals">${It("temp","处理器温度","℃")+It("mem","内存占用","%")+It("cpu","处理器负载","%")}</div>
+  <div class="hint between" data-q="alertbox"><span data-q="alert" aria-live="polite"></span>${lt("alarmConfig","提醒设置")}</div>
+  <div class="cols">${se(re,"本页趋势",lt("clearStats","清空趋势","plain"))}
+  <div class="panel ql-cores"><div class="between"><h3><span class="only-pro">CPU 调节器 · </span>核心频率</h3><span class="chip">只读</span></div>
+  <p class="muted">横条是当前频率占该核心最高频率的百分比，负载请看上方。</p>
+  <div data-q="cores"></div><small data-q="coreNote"></small></div></div>
+  <div class="only-easy muted">提醒只在本页显示，不控制散热、不杀后台进程。占用高不一定需要清缓存。</div>
+  <div class="only-pro cols">
+    <div class="panel stack"><h3>温度与内存操作</h3>
+     ${nt("清理内存 / 点击能量球降温","原功能会结束进程、改调速器或清理缓存。可用上方曲线观察趋势并在设置中开启本页提醒。")}
+     ${nt("温控灯部署、灯效、卸载与开机运行","控制指示灯和开机脚本需要设备权限。网页提示不改变灯效。")}
+    </div>
+    <div class="panel stack"><h3>CPU 高级性能调节器</h3>
+    ${nt("大小核开关、调速器与手动锁频","后台只提供部分频率读数。在线状态及当前调速策略无法可靠确认，频率为零也不代表关闭。")}
+    ${nt("提交设置 / 取消 CPU 自启","系统调节和开机持久化均需设备权限。还原本地偏好不会移除旧脚本。")}</div>
+  </div></div>`;let n=le(t,re,e,"qingliu-state.csv"),i=null,a=-1,l="";B(t,"alarmConfig").onclick=()=>e.settings("heat"),B(t,"clearStats").onclick=async()=>{await e.confirm("清空本页状态趋势？","当前温度、内存、处理器的图表将重新开始。不会清理设备内存或改变其他页面。","清空趋势")&&(a=i.now,c(i))};function c(p){i=p;let r=p.data,o=e.prefs(),x=p.history.filter(s=>s.time>a),v=[],b=Mt(r,o);b&&v.push(b);for(let[s,g]of[["temp",100],["mem",100],["cpu",100]]){let S=B(t,s+"Ring");S.style.setProperty("--amount",Math.min(100,100*(r[s]??0)/g)+"%"),S.style.setProperty("--tone",Ct(s)),N(t,s,W(r[s])),N(t,s+"Text",r[s]===null?"后台未提供":s==="temp"?"来自 CPU 温度字段":s==="mem"?"系统总体占用":"当前使用率")}N(t,"alert",o.alarm?v.length?"达到提醒值 · "+v.join(" / "):"本页提醒已开启 · "+o.heat+"℃ / "+o.ram+"%"+(r.temp===null||r.mem===null?" · 缺失指标不判断":""):"温度与内存提醒默认关闭，开启后仅在本页提示。"),B(t,"alertbox").classList.toggle("ql-warn",o.alarm&&v.length>0);let w=JSON.stringify(r.cores);if(l!==w){l=w;let s=B(t,"cores");s.replaceChildren();for(let g of r.cores){let S=document.createElement("div");S.className="ql-core";let T=document.createElement("span"),$=document.createElement("b"),M=document.createElement("span"),C=document.createElement("i");M.className="ql-track",T.textContent="CPU "+g.id,$.textContent=W(g.pct,"%"),C.style.width=(g.pct??0)+"%",M.append(C),S.append(T,M,$);let y=document.createElement("small");y.className="only-pro",y.textContent="原始读数 "+W(g.cur)+" / "+W(g.max),S.append(y),s.append(S)}N(t,"coreNote",r.cores.length?"频率单位未统一，异常值不换算。":"当前后台没有提供核心频率。仍可查看已有的温度与占用。")}B(t,"clearStats").disabled=!x.length,n.render(x)}return{update:c,reset:n.reset}}var oe=[["网络与信号",["network","power","snr","quality","band"]],["设备状态",["temp","mem","cpu","battery"]],["整机流量",["rx","tx","monthlyRx","monthlyTx","daily","monthly","clients"]],["USB 调试",["usb"]]];function pe(t,e){t.innerHTML=`<div class="stack">
+    <div class="panel stack">
+      <div class="between"><h3>${_("safe")} 数据可用性</h3><span class="chip">仅本地</span></div>
+      <p class="muted">下方只统计本页已有的有效字段。缺少部分数据时仍可分析本地报表。此处不请求设备接口。</p>
+      <div class="ql-checks">${oe.map(([a],l)=>Q("check"+l,a)).join("")}</div>
+      <div class="between">${lt("diag","导出兼容摘要")+lt("settings","打开设置","plain")}</div>
+    </div>
+    <div class="cols"><div class="panel stack">
+      <h3>调试连接</h3>
+      <div class="between"><span>USB 调试 · 后台值</span><strong data-q="usb">未提供</strong></div>
+      <div class="between"><span>无线 ADB</span><strong>未探测</strong></div>
+      ${nt("强制开启 ADB","原按钮会操作 USB 和调试服务，有断线风险。本插件不能改变连接方式，也不扫描端口。")}
+    </div><div class="panel stack"><h3>授权与保护状态</h3>
+      <div class="between"><span>本插件所需权限</span><strong>免 Root</strong></div>
+      <div class="between"><span>Magisk / 阻止更新补丁</span><strong>无法判断</strong></div>
+      ${nt("查询 Root 与 FOTA 标记","检查原标记需要读取受限文件。其他服务有权限不代表已装 Magisk，也不说明保护有效。")}
+    </div></div>
+    <div class="panel stack"><h3>系统保护边界</h3>
+     <div class="ql-na"><strong>系统更新 · FOTA</strong><p>未检查。启用、阻止、恢复、下载及安装均不提供。原来的保护状态未知，不在这里改变。</p></div>
+     <div class="ql-na"><strong>UFI-TOOLS 软件</strong><p>这是承载本插件的应用。澄流不检查或更换它，也不能阻止宿主或其他插件自己的联网动作。</p></div>
+     <div class="ql-na"><strong>澄流本地助手</strong><p>不访问版本清单，不加载外部脚本，不获取组件包，不改写开机任务。</p></div>
+    </div>
+    <div class="only-pro panel"><h3>宿主字段说明</h3><p class="muted">USB 状态仅来自 usb_port_switch。兼容摘要只导出字段计数与权限边界，不包含设备标识、地址或报表明细。</p></div>
+   </div>`;let n="";B(t,"settings").onclick=()=>e.settings(),B(t,"diag").onclick=async()=>{let a=n;await e.confirm("导出数据可用性摘要？","仅含本地时间、字段计数和显示模式。不包含设备标识或流量明细。","保存文本")&&e.download("qingliu-capabilities.txt",a)};function i(a){let l=a.data,c=oe.map(([p,r],o)=>{let x=r.filter(v=>l[v]!==null).length+" / "+r.length;return N(t,"check"+o,x+" 项"),p+" "+x});N(t,"usb",l.usb===!0?"开启":l.usb===!1?"关闭":"未提供"),n=["澄流 · 页面字段摘要",new Date(a.now).toISOString(),e.isPro()?"复杂模式":"简单模式",...c,"仅为页面数据计数。未判断设备权限或系统更新状态。"].join(`
+`)}return{update:i}}var yt=["monthly","daily","cycle"],Tt={monthly:"本月",daily:"今日",cycle:"账期"},ue=["名称","MAC","IP","周期上行(B)","周期下行(B)","周期合计(B)","今日上行(B)","今日下行(B)","今日合计(B)"],Be=["up","down","dayUp","dayDown"],rt=t=>String(t).padStart(2,"0"),qt=t=>{let e=new Date(t);return rt(e.getHours())+":"+rt(e.getMinutes())+":"+rt(e.getSeconds())},H=t=>{let e=new Date(t);return e.getFullYear()+"-"+rt(e.getMonth()+1)+"-"+rt(e.getDate())+" "+qt(t)},J=t=>typeof t=="number"&&Number.isFinite(t)&&t>=0&&t<=Number.MAX_SAFE_INTEGER,dt=t=>J(t)?t:null,gt=t=>Number.isSafeInteger(t)&&t>=0?t:null,ht=(t,e)=>J(t)&&J(e)&&J(t+e)?t+e:null;function L(t,e=!1){if(!J(t))return"—";let n=["B","KiB","MiB","GiB","TiB","PiB"],i=t,a=0;for(;i>=1024&&a<n.length-1;)i/=1024,a++;return Number(i.toFixed(a===0?0:i<10?2:1))+" "+n[a]+(e?"/s":"")}function Fe(t){let e=String(t??"").trim();if(!/^\d{1,7}(?:\.\d{1,3})?$/.test(e)||Number(e)>1e6)throw new Error("请填 0 至 1,000,000 之间的数值，最多三位小数。");return Number(e)}function Nt(t){if(typeof t!="string")return"";let e=/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(t.trim());if(!e)return"";let n=+e[1],i=+e[2],a=+e[3],l=new Date(n,i-1,a);return n!==l.getFullYear()||i!==l.getMonth()+1||a!==l.getDate()?"":n+"-"+rt(i)+"-"+rt(a)}function me(t){let e=t?.status==="ok"?t.data||{}:{},n=gt(e.monthly),i=gt(e.monthlyRx),a=gt(e.monthlyTx),l=n??ht(i,a),c=Nt(e.cycleStart),p=Nt(e.cycleEnd),r=c&&p&&c<=p?c+" ~ "+p:"";return{time:J(t?.now)&&t.now<=864e13?t.now:null,daily:gt(e.daily),cycle:gt(e.cycle),cycleId:r,monthly:l,origin:n!=null?"月总量":l!=null?"月上下行之和":"未提供",monthlyRx:i,monthlyTx:a,rx:dt(e.rx),tx:dt(e.tx),clients:Number.isSafeInteger(e.clients)?dt(e.clients):null}}function St(t,e,n){if(!yt.includes(n)||!t||!e||!J(t.time)||!J(e.time))return{reason:"请先记录两次整机读数。"};if(e.time<=t.time)return{reason:"结束时间需晚于起点。"};if(!J(t[n])||!J(e[n]))return{reason:"至少一个端点缺少"+Tt[n]+"读数。"};let i=H(t.time).slice(0,10),a=H(e.time).slice(0,10);if(n==="daily"&&i!==a)return{reason:"已跨自然日，无法按今日读数相减。"};if(n==="monthly"){if(t.origin!==e.origin)return{reason:"两次月总量的来源不同。"};if(i.slice(0,7)!==a.slice(0,7))return{reason:"已跨月，无法按月读数相减。"};if(t.origin==="月上下行之和"&&(e.monthlyRx<t.monthlyRx||e.monthlyTx<t.monthlyTx))return{reason:"分项计数器回落，可能已重置或切换网络。"}}return n==="cycle"&&(!t.cycleId||t.cycleId!==e.cycleId)?{reason:"缺少一致的账期起止日期。"}:e[n]<t[n]?{reason:"计数器回落，可能已重置或切换网络。"}:{bytes:e[n]-t[n],from:t.time,to:e.time,field:n}}var ve=1,be="qingliu.traffic",fe=["time","monthly","daily","cycle","cycleRange","origin","monthlyRx","monthlyTx"],ge=["from","to","field","bytes"],he=["type","version","points","archived"];function Ut(t,e){return t&&typeof t=="object"&&!Array.isArray(t)&&Object.keys(t).length===e.length&&e.every(n=>Object.prototype.hasOwnProperty.call(t,n))}function Pt(t,e){return Number.isSafeInteger(t)&&t>=Date.UTC(2e3,0,1)&&t<=e+3e5}function Re(t){if(t==="")return!0;if(typeof t!="string"||!/^\d{4}-\d{2}-\d{2} ~ \d{4}-\d{2}-\d{2}$/.test(t))return!1;let[e,n]=t.split(" ~ ");return Nt(e)===e&&Nt(n)===n&&e<=n}function ye(t,e=Date.now()){if(typeof t!="string"||!t.trim())throw new Error("未读取到整机档案。");if(t.length>131072||new TextEncoder().encode(t).length>131072)throw new Error("档案应在 128 KiB 以内。");let n;try{n=JSON.parse(t.replace(/^\uFEFF/,""))}catch{throw new Error("请使用澄流导出的 JSON 档案。CSV 仅供查阅。")}if(!Ut(n,he)||n.type!==be||n.version!==ve)throw new Error("文件格式不符，仅支持澄流整机档案 v1。");if(!Array.isArray(n.points)||!Array.isArray(n.archived)||n.points.length>120||n.archived.length>120||!n.points.length&&!n.archived.length)throw new Error("档案为空或条数超限。快照和归档各最多 120 条。");let i=he.length+fe.length*n.points.length+ge.length*n.archived.length;if((t.match(/:/g)||[]).length!==i)throw new Error("档案包含重复或异常字段。");let a=[],l=[],c=new Map,p=new Set;for(let r of n.points){if(!Ut(r,fe)||!Pt(r.time,e)||a.length&&r.time<=a[a.length-1].time)throw new Error("快照字段或时间无效，时间必须从早到晚且不能重复。");if(![r.daily,r.monthly,r.cycle,r.monthlyRx,r.monthlyTx].every($=>$===null||gt($)!=null)||!yt.some($=>r[$]!=null)||!Re(r.cycleRange))throw new Error("快照缺少用量，或字节数与账期日期不合法。");let o=ht(r.monthlyRx,r.monthlyTx);if(r.monthly==null?r.origin!=="未提供"||o!=null:r.origin!=="月总量"&&!(r.origin==="月上下行之和"&&o===r.monthly))throw new Error("快照的月用量与计算口径不一致。");let{time:x,daily:v,monthly:b,monthlyRx:w,monthlyTx:s,cycle:g,cycleRange:S,origin:T}=r;c.set(x,a.length),a.push({time:x,daily:v,monthly:b,monthlyRx:w,monthlyTx:s,cycle:g,cycleId:S,origin:T})}for(let r of n.archived){if(!Ut(r,ge)||!Pt(r.from,e)||!Pt(r.to,e)||r.from>=r.to||!yt.includes(r.field)||gt(r.bytes)==null)throw new Error("归档区间的字段、时间、口径或字节数无效。");let{from:o,to:x,field:v,bytes:b}=r,w=o+"/"+x+"/"+v;if(p.has(w))throw new Error("档案包含重复的归档区间。");p.add(w);let s=H(o).slice(0,10),g=H(x).slice(0,10);if(v==="daily"&&s!==g||v==="monthly"&&s.slice(0,7)!==g.slice(0,7))throw new Error("归档区间跨过当前时区的统计边界。请核对时区。");if(c.has(o)&&c.has(x)){let S=c.get(o),T=c.get(x);if(St(a[S],a[T],v).bytes!==b||a.slice(S,T).some(($,M)=>St($,a[S+M+1],v).reason))throw new Error("归档数据与已有快照无法对应。")}l.push({from:o,to:x,field:v,bytes:b})}return{points:a,archived:l}}function Ae(t,e,n=Date.now()){let i={type:be,version:ve,points:t.map(({time:l,monthly:c,daily:p,cycle:r,cycleId:o,origin:x,monthlyRx:v,monthlyTx:b})=>({time:l,monthly:c,daily:p,cycle:r,cycleRange:o,origin:x,monthlyRx:v,monthlyTx:b})),archived:e.map(({from:l,to:c,field:p,bytes:r})=>({from:l,to:c,field:p,bytes:r}))},a=JSON.stringify(i,null,2);return ye(a,n),a}function Le(t,e){return t.filter(n=>e==="all"||e===n.field).sort((n,i)=>i.to-n.to||i.from-n.from)}function je(t){let e=[],n=[],i="",a=!1,l=!1;function c(){if(n.length>=40)throw new Error("列数超出旧报表范围。");n.push(i),i="",l=!1}function p(){if(c(),e.length>=4096)throw new Error("报表超过 4096 行。");e.push(n),n=[]}for(let r=0;r<t.length;r++){let o=t[r];if(a)o==='"'?t[r+1]==='"'?(i+='"',r++):(a=!1,l=!0):i+=o;else if(o===",")c();else if(o==="\r"||o===`
+`)o==="\r"&&t[r+1]===`
+`&&r++,p();else if(l){if(o!==" "&&o!=="	")throw new Error("CSV 引号后的文字不符合格式。")}else if(o==='"'){if(i.length)throw new Error("CSV 列中的引号不完整。");a=!0}else i+=o;if(i.length>8192)throw new Error("CSV 单元格过长。")}if(a)throw new Error("CSV 双引号未闭合。");return(n.length||i||l)&&p(),e}function Ie(t){if(typeof t!="string"||!t.trim())throw new Error("请先选择文件或粘贴 CSV 内容。");if(t.length>2097152||new TextEncoder().encode(t).length>2097152)throw new Error("文件不能超过 2 MiB。");if(/[\0\uFFFD]/.test(t))throw new Error("请使用 UTF-8 编码的文本文件。");let e=je(t.replace(/^\uFEFF/,"")),n=e.findIndex((c,p)=>p<20&&c.length===ue.length&&ue.every((r,o)=>c[o].trim()===r));if(n<0)throw new Error("未找到设备明细的九列表头，请使用原始的九列 CSV 报表。");let i=[],a=0,l=0;for(let c=n+1;c<e.length;c++){let p=e[c];if(p.length===1&&p[0].trim()==="== 汇总 ==")break;if(p.every(T=>!T.trim()))continue;if(i.length>=1e3)throw new Error("一次最多分析 1000 条设备记录。");let r=()=>new Error("第 "+(i.length+1)+" 条明细有误。请检查字节数、列数和合计。");if(p.length!==9)throw r();let o=p.slice(3).map(T=>{let $=T.trim();if(!/^\d{1,16}$/.test($)||!Number.isSafeInteger(Number($)))throw r();return Number($)}),[x,v,b,w,s,g]=o;if(ht(x,v)!==b||ht(w,s)!==g)throw r();if(a+=b,l+=g,!J(a)||!J(l))throw new Error("合计超出安全统计范围。");let S=i.length+1;i.push({id:S,ids:[S],up:x,down:v,dayUp:w,dayDown:s,note:""})}if(!i.length)throw new Error("没有可用于分析的设备明细。");return i}function Ue(t,e){let n=t.filter(a=>e.has(a.id));if(n.length<2)throw new Error("请至少勾选两台设备。");let i={id:n[0].id,ids:[],up:0,down:0,dayUp:0,dayDown:0,note:""};for(let a of n){i.ids.push(...a.ids);for(let l of Be)if(i[l]=ht(i[l],a[l]),i[l]==null)throw new Error("合计超出安全统计范围。")}return[i,...t.filter(a=>!e.has(a.id))]}function we(t,e){let n=e?"dayUp":"up",i=e?"dayDown":"down",a=t.map(c=>({item:c,up:c[n],down:c[i],total:c[n]+c[i]})),l=a.reduce((c,p)=>c+p.total,0);return a.sort((c,p)=>p.total-c.total||c.item.id-p.item.id),{records:a,total:l}}function kt(t){return J(t)?String(t):""}function Pe(t){let e=["匿名组,合并行数,周期上行(B),周期下行(B),周期合计(B),当日上行(B),当日下行(B),当日合计(B)"];return we(t,!1).records.forEach(({item:i},a)=>e.push(["组"+(a+1),i.ids.length,...[i.up,i.down,ht(i.up,i.down),i.dayUp,i.dayDown,ht(i.dayUp,i.dayDown)].map(kt)].join(","))),"\uFEFF"+e.join(`\r
+`)+`\r
+`}function _e(t,e){let n=["类别,开始时间,结束时间,本月(B),今日(B),账期(B),月数据来源,区间口径,区间(B)"];for(let i of t)n.push(["快照",H(i.time),"",kt(i.monthly),kt(i.daily),kt(i.cycle),i.origin==="月总量"?"月总量":i.origin==="月上下行之和"?"月上下行之和":"未提供","",""].join(","));for(let i of e)n.push(["归档",H(i.from),H(i.to),"","","","",yt.includes(i.field)?Tt[i.field]:"",kt(i.bytes)].join(","));return"\uFEFF"+n.join(`\r
+`)+`\r
+`}var Ve=`
+<div class="tr-wrap stack">
+  <div class="tr-tabs only-easy" role="group" aria-label="流量分区">
+    <button type="button" data-tr-view="overview">整机流量</button>
+    <button type="button" data-tr-view="history">快照与归档</button>
+    <button type="button" data-tr-view="report">旧表排行</button>
+    <button type="button" data-tr-view="scope">支持范围</button>
+  </div>
+  <div class="only-pro">
+    <div class="classic tr-classic">
+      <button type="button" data-tr-view="overview">流量总览 / 监控设置</button>
+      <button type="button" data-tr-view="report">设备明细 / 合并 / 排行</button>
+      <button type="button" data-tr-view="history">历史记录 / 区间归档</button>
+      <button type="button" data-tr-view="scope">统计口径与限制</button>
+    </div>
+  </div>
+  <div class="stack" data-tr-screen="overview">
+    <div class="tr-heading between">
+      <span class="muted" data-tr="readState"></span>
+      <button type="button" data-tr="capture">记录一次用量</button>
+    </div>
+    <div class="tr-dash">
+      <div class="panel tr-chart-panel">
+        <div class="between"><span class="title">当前网速</span><span class="chip" data-tr="clients">Wi-Fi 台数未知</span></div>
+        <div class="tr-speed">
+          <div><span class="tr-key">下载</span><strong data-tr="rx">—</strong></div>
+          <div><span class="tr-key tr-tx">上传</span><strong data-tr="tx">—</strong></div>
+        </div>
+        <div class="tr-graphic">
+          <div class="tr-y" data-tr="peak"></div>
+          <svg viewBox="0 0 440 125" preserveAspectRatio="none" role="img" aria-label="整机网速，实线下载，虚线上传">
+            <path class="tr-grid" d="M0 6H440 M0 35H440 M0 64H440 M0 93H440 M0 122H440"></path>
+            <path data-tr="area" class="tr-area"></path>
+            <path data-tr="curveRx" class="tr-trace"></path>
+            <path data-tr="curveTx" class="tr-trace tr-up"></path>
+          </svg>
+          <div class="tr-empty" data-tr="waiting">等待连续读数</div>
+        </div>
+        <div class="tr-times between"><span data-tr="firstTime"></span><span data-tr="count"></span><span data-tr="lastTime"></span></div>
+        <p class="muted">按宿主读数顺序显示，最多 60 点。仅显示已收到的数据，不主动测速。</p>
+      </div>
+      <div class="panel tr-usage">
+        <div class="between"><div class="title">本月已用</div><span class="muted" data-tr="origin"></span></div>
+        <div class="tr-meter">
+          <div class="tr-circle">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="42" class="tr-track"></circle>
+              <circle cx="50" cy="50" r="42" data-tr="ring" class="tr-fill" pathLength="100" stroke-dasharray="0 100"></circle>
+            </svg>
+            <strong data-tr="percent">未设置</strong>
+          </div>
+          <div><strong data-tr="month">—</strong><div data-tr="budgetState" class="muted"></div></div>
+        </div>
+        <label class="tr-small" for="tr-budget">每月预算（GiB）</label>
+        <div class="tr-set">
+          <input type="text" id="tr-budget" data-tr="budget" maxlength="16" inputmode="decimal" autocomplete="off" placeholder="例如 100">
+          <button type="button" data-tr="apply" class="primary">保存预算</button>
+        </div>
+        <p class="muted">填 0 取消。只在本页提示，不会断网或修改套餐。</p>
+      </div>
+    </div>
+    <div class="panel tr-kpis">
+      <div><span>今日整机</span><strong data-tr="daily">—</strong></div>
+      <div><span>账期用量</span><strong data-tr="cycle">—</strong><small data-tr="cycleId"></small></div>
+      <div><span>本月下载</span><strong data-tr="monthRx">—</strong></div>
+      <div><span>本月上传</span><strong data-tr="monthTx">—</strong></div>
+    </div>
+    <div class="hint">用量来自当前后台，可能与运营商账单不同。总量优先使用后台月总量，缺失时才用月下载与月上传之和。缺项显示“—”，不按零计算。</div>
+  </div>
+  <div class="stack" data-tr-screen="history" hidden>
+    <div class="panel tr-box">
+      <div class="between">
+        <div class="title">快照与归档</div>
+        <div class="row">
+          <button type="button" data-tr="captureHistory" class="primary">保存快照</button>
+          <button type="button" data-tr="exportRecords">导出记录 CSV</button>
+        </div>
+      </div>
+      <p class="muted">本页可记录快照与区间各 120 条。想下次继续，关页前请备份 JSON。CSV 仅供查阅。</p>
+      <div data-tr="counterState" class="tr-small"></div>
+      <div class="tr-range">
+        <label>起点<select data-tr="from"></select></label>
+        <label>终点<select data-tr="to"></select></label>
+        <label>计算依据<select data-tr="field"><option value="monthly">本月</option><option value="daily">今日</option><option value="cycle">账期</option></select></label>
+      </div>
+      <div class="tr-summary between">
+        <div><div class="tr-small">两次记录之间的用量</div><strong data-tr="difference"></strong></div>
+        <button type="button" data-tr="archive">归档区间</button>
+      </div>
+      <p class="muted">仅比较同一设备、同一张卡且未重置的计数器。切卡、换机或中途清零可能无法识别。归档保留差值，不扣减设备用量。</p>
+    </div>
+    <div class="panel tr-box">
+      <div class="between">
+        <div class="title">本地整机档案</div>
+        <div class="row">
+          <button type="button" data-tr="exportJson">备份 JSON</button>
+          <button type="button" data-tr="chooseJson">从 JSON 恢复</button>
+          <input type="file" accept=".json" data-tr="jsonFile" hidden>
+        </div>
+      </div>
+      <p class="muted">仅包含整机快照、区间、时间和计算口径，不含设备身份、备注、旧表和预算。档案仅放在你选择的位置，下次需手动恢复。请选择澄流 JSON v1，文件不超过 128 KiB。</p>
+      <p class="tr-small" data-tr="jsonMsg" role="status" hidden></p>
+    </div>
+    <div class="panel tr-box">
+      <div class="between"><span class="title" data-tr="pointsTitle"></span><button type="button" class="danger plain" data-tr="clearPoints">清空快照</button></div>
+      <div data-tr="points" class="tr-table"></div>
+    </div>
+    <div class="panel tr-box">
+      <div class="between">
+        <span class="title" data-tr="archivesTitle"></span>
+        <div class="row">
+          <select data-tr="archiveFilter" aria-label="按归档口径筛选">
+            <option value="all">全部口径</option>
+            <option value="monthly">按本月</option>
+            <option value="daily">按今日</option>
+            <option value="cycle">按账期</option>
+          </select>
+          <button type="button" class="danger plain" data-tr="clearArchives">清空归档</button>
+        </div>
+      </div>
+      <div class="tr-box" data-tr="chartBox" hidden>
+        <p class="muted">显示所选口径最近结束的 5 个区间。横条只比较各段用量，区间可能重叠，不作相加。筛选不影响备份和导出范围。</p>
+        <div data-tr="archiveBars" class="tr-archive-bars"></div>
+      </div>
+      <div data-tr="archives" class="tr-table"></div>
+    </div>
+  </div>
+  <div class="stack" data-tr-screen="report" hidden>
+    <div class="panel tr-box">
+      <div class="between"><span class="title">从旧版报表看设备用量</span><span class="chip">历史数据</span></div>
+      <p class="muted">选择旧流量监控插件导出的九列 CSV，或粘贴文字。本页分析，不上传。原名和地址不进入排名，设备号对应明细行序号。粘贴时原文可见，建议用脱敏副本。</p>
+      <div class="row">
+        <button type="button" class="primary" data-tr="choose">选择旧报表</button>
+        <input type="file" accept=".csv,.txt" data-tr="file" hidden>
+        <button type="button" data-tr="pasteToggle" aria-expanded="false">粘贴 CSV</button>
+        <span class="muted">UTF-8 · 2 MiB 以内 · 最多 1,000 行设备</span>
+      </div>
+      <p data-tr="draftHint" class="hint" hidden>已收起输入框，重新展开可查看未提交草稿。</p>
+      <div data-tr="paster" hidden>
+        <textarea data-tr="paste" aria-label="粘贴旧版流量 CSV" maxlength="2097153" spellcheck="false" autocomplete="off" placeholder="只粘贴九列设备明细 CSV，优先使用脱敏副本"></textarea>
+        <div class="row"><button type="button" data-tr="parse" class="primary">分析并清空输入</button><button type="button" data-tr="discardPaste">清空输入</button></div>
+      </div>
+      <p class="tr-small" data-tr="importMsg" role="status"></p>
+    </div>
+    <div class="panel tr-box" data-tr="ranking" hidden>
+      <div class="between">
+        <span class="title">设备明细与排行</span>
+        <select aria-label="报表统计范围" data-tr="scope"><option value="period">报表周期</option><option value="day">导出当日</option></select>
+      </div>
+      <div class="tr-summary between"><div><div class="tr-small" data-tr="rankCount"></div><strong data-tr="rankTotal"></strong></div><div class="tr-small" data-tr="rankTop"></div></div>
+      <p class="muted">排名按设备上下行之和计算，不含路由器自身和未归属量。勾选多行可把同一台终端合并。撤销只针对合并，最多 20 步。备注和合并只留在本页，重开即清除。</p>
+      <div class="row">
+        <button type="button" data-tr="merge">合并已选</button>
+        <button type="button" data-tr="uncheck" class="plain" hidden>取消勾选</button>
+        <button type="button" data-tr="undo">撤销合并</button>
+        <button type="button" data-tr="exportRank">匿名导出 CSV</button>
+        <button type="button" data-tr="clearRank" class="plain danger">移除报表</button>
+      </div>
+      <div class="between tr-pages" data-tr="pages" hidden>
+        <span class="tr-small" data-tr="pageStatus" role="status"></span>
+        <div class="row"><button type="button" data-tr="previous">上一页</button><button type="button" data-tr="next">下一页</button></div>
+      </div>
+      <div data-tr="rankRows" class="tr-rankRows"></div>
+    </div>
+    <div data-tr="rankHint" class="hint">暂不支持逐台实时计量。已有旧表可在此查看排行、做备注和合并。没有旧表时，使用“快照与归档”记录整机用量。</div>
+  </div>
+  <div class="panel tr-help" data-tr-screen="scope" hidden>
+    <h3 class="title">免 Root 功能范围</h3>
+    <dl>
+      <dt>整机监控、概览与刷新</dt><dd>随宿主提供的网速、台数和累计量显示。采样间隔在插件设置中调整。未登录、字段缺失或宿主暂停刷新时，无法保证数据新鲜。</dd>
+      <dt>设备列表、备注、合并、排行与趋势</dt><dd>已有报表可按设备排行。用两次整机快照可比较区间用量。无法根据 Wi-Fi 台数推断各台的实时用量、在线状态、信号或具体身份。</dd>
+      <dt>历史归档、清除流量与数据文件</dt><dd>支持手动快照、归档、口径筛选、整机 JSON 备份与恢复。CSV 仅供查阅。不改旧服务与设备计数，不做日月后台归档、回填或区间扣除。</dd>
+      <dt>预算与限速</dt><dd>预算只在本页提醒，不会限制网络。可在支持限速的终端应用内另行设置。</dd>
+      <dt>本地记录</dt><dd>刷新或关闭本页会丢失未导出的记录。下次继续比较前，先恢复整机 JSON 并核对设备与统计起点。</dd>
+    </dl>
+  </div>
+</div>`;function Oe(t){let e=Array.isArray(t)?t.slice(-60):[],n=Math.max(0,...e.map(r=>Math.max(dt(r?.rx)||0,dt(r?.tx)||0))),i=n||1,a=0;function l(r){let o="",x="",v=0,b=0,w=0;function s(){w&&(x+="L"+b+" 122L"+v+" 122Z"),w=0}return e.forEach((g,S)=>{if(!J(g?.[r])){s();return}let T=(440*S/Math.max(1,e.length-1)).toFixed(2),$=(122-g[r]/i*115).toFixed(2);w||(v=T),b=T;let M=(w++?"L":"M")+T+" "+$;a=Math.max(a,w),o+=M,x+=M}),s(),{stroke:o,fill:x}}let c=l("rx"),p=l("tx");return{rx:c,tx:p,top:n,ready:a>=2,count:e.length,start:dt(e[0]?.time),end:dt(e[e.length-1]?.time)}}function xe(t,e,n,i){if(!n.length){t.textContent=i;return}let a=document.createElement("table"),l=a.createTHead().insertRow();for(let p of e){let r=document.createElement("th");r.scope="col",r.textContent=p,l.append(r)}let c=a.createTBody();n.forEach(p=>{let r=c.insertRow();p.forEach(o=>{r.insertCell().textContent=o})}),t.replaceChildren(a)}function qe(t,e){t.innerHTML=Ve;let n=me(null),i=!0,a=!1,l=0,c="",p="",r=[],o=[],x=[],v=[],b=0,w=new Set,s=Object.fromEntries([...t.querySelectorAll("[data-tr]")].map(d=>[d.dataset.tr,d])),g=(d,m)=>{let u=String(m);s[d].textContent!==u&&(s[d].textContent=u)},S=[...t.querySelectorAll("[data-tr-view]")],T=[...t.querySelectorAll("[data-tr-screen]")];function $(d){s.paster.hidden=!d,s.draftHint.hidden=d||!s.paste.value,s.pasteToggle.setAttribute("aria-expanded",String(d)),g("pasteToggle",d?"收起输入框":s.paste.value?"展开草稿":"粘贴 CSV")}function M(){l++,a=!1,c==="csv"&&D("已取消未完成的文件读取。如需分析，请重新选择文件。"),c==="json"&&Y("已取消未完成的恢复，本页记录未变。"),c="",$(!1)}function C(d){d!==p&&M(),p=d,T.forEach(m=>{m.hidden=m.dataset.trScreen!==d}),S.forEach(m=>m.setAttribute("aria-pressed",String(m.dataset.trView===d)))}S.forEach(d=>d.addEventListener("click",()=>C(d.dataset.trView)));function y(d,m){s[d].addEventListener("click",async()=>{if(!i||a)return;let u=l;a=!0;try{await m()}catch{i&&l===u&&e.toast("操作没有完成，请检查浏览器的文件和存储权限。","warn")}finally{l===u&&(a=!1)}})}async function R(d,m,u){let q=l;return!!await e.confirm(d,m,u)&&i&&l===q}async function j(d,m,u){await R("导出本地 CSV？",m+" 文件仅供查阅，不能导入恢复。","导出 CSV")&&e.download(d,u,"text/csv;charset=utf-8")===!1&&e.toast("下载未能发起。记录仍保留在本页。","warn")}function V(){let d=n.monthly,m=dt(e.prefs().budget)||0,u=m&&d!=null?d/(m*1073741824):null,q=m+" GiB",E,P;m?d==null?(E="—",P="预算 "+q+" · 等待月用量"):(E=u>9.99?">999%":(u<1?Math.floor(u*100):Math.round(u*100))+"%",P="预算 "+q+" · "+(u===1?"已达预算":u>1?"超出 "+L(d-m*1073741824):(u>=.8?"已用八成以上，剩余 ":"剩余 ")+L(m*1073741824-d))):(E="未设置",P="按月设个提醒，随时看余量。"),g("percent",E),g("budgetState",P),s.ring.setAttribute("stroke-dasharray",Math.min(100,(u||0)*100)+" 100"),s.ring.classList.toggle("tr-warn",u!=null&&u>=.8),s.budgetState.classList.toggle("tr-warn",u!=null&&u>=.8)}s.budget.value=String(e.prefs().budget||0),y("apply",()=>{let d;try{d=Fe(s.budget.value)}catch(m){e.toast(m.message,"warn"),s.budget.focus();return}e.save({budget:d}),s.budget.value=String(d),V(),e.toast(d?"月预算已设置，仅在这里提醒。":"已取消月预算提醒。","ok")});let z=()=>{let d=Number(s.from.value),m=Number(s.to.value),u=s.field.value,q=St(r[d],r[m],u);if(!q.reason){for(let E=d+1;E<=m;E++)if(St(r[E-1],r[E],u).reason)return{reason:"区间中有计数回落、缺项或口径改变。"}}return q};function U(){let d=z(),m=o.some(u=>u.from===d.from&&u.to===d.to&&u.field===d.field);g("difference",d.reason||L(d.bytes)),g("archive",m?"已归档":o.length>=120?"归档已满":"归档区间"),s.archive.disabled=!!d.reason||m||o.length>=120}function O(){o.length||(s.archiveFilter.value="all");let d=s.archiveFilter.value||"all",m=Le(o,d),u=m.slice(0,5),q=Math.max(1,...u.map(E=>E.bytes));s.archiveFilter.disabled=!o.length,s.chartBox.hidden=u.length===0,s.archiveBars.replaceChildren();for(let E of u){let P=document.createElement("div"),X=document.createElement("div");X.className="between";let A=document.createElement("span");A.className="tr-small",A.textContent=Tt[E.field]+" · "+H(E.from)+" 至 "+H(E.to);let G=document.createElement("strong");G.textContent=L(E.bytes),X.append(A,G);let it=document.createElement("div");it.className="tr-bar";let ft=document.createElement("div");ft.style.width=(E.bytes*100/q).toFixed(2)+"%",it.append(ft),P.append(X,it),s.archiveBars.append(P)}g("archivesTitle","已归档 · "+o.length),xe(s.archives,["起点","终点","口径","用量"],m.map(E=>[H(E.from),H(E.to),Tt[E.field],L(E.bytes)]),o.length?"这个口径没有区间，请切回“全部口径”。":"选好两次快照，就能保存它们的用量差值。")}s.archiveFilter.addEventListener("change",O);function ct(){O(),s.clearArchives.disabled=!o.length,s.exportRecords.disabled=!r.length&&!o.length,s.exportJson.disabled=s.exportRecords.disabled,U()}function pt(){g("pointsTitle","整机快照 · "+r.length),xe(s.points,["记录时间","本月","今日","账期"],[...r].reverse().map(d=>[H(d.time),L(d.monthly),L(d.daily),L(d.cycle)]),"尚无记录。保存两次不同时间的用量，就能计算区间。"),s.clearPoints.disabled=!r.length;for(let d of[s.from,s.to])d.replaceChildren(),r.forEach((m,u)=>{let q=document.createElement("option");q.value=String(u),q.textContent=H(m.time),d.append(q)}),d.disabled=r.length<2;if(s.from.value=String(Math.max(0,r.length-2)),s.to.value=String(r.length-1),s.field.disabled=r.length<2,r.length>1&&z().reason){let d=r[r.length-2],m=r[r.length-1],u=yt.find(q=>!St(d,m,q).reason);u&&(s.field.value=u)}ct(),zt()}function zt(){let d=n.time!=null&&yt.some(E=>n[E]!=null),m=r.length&&n.time<=r[r.length-1].time,u=r.length>=120,q=u?"快照已满，请先导出再清空。":d?m?"已记录这次采样，等待新的时间点。":"将记录 "+qt(n.time)+" 的累计读数。":"等待整机累计读数。缺少今日、本月和账期用量，暂时无法记录。";s.capture.disabled=s.captureHistory.disabled=!!(u||!d||m),s.capture.title=q,g("counterState",q),g("capture",u?"快照已满":d?m?"本次已记录":"记录一次用量":"等待累计读数")}function xt(){s.capture.disabled||(r.push({...n}),pt(),C("history"),e.toast("快照已记录，只保留在本页。","ok"))}y("capture",xt),y("captureHistory",xt);for(let d of["from","to","field"])s[d].addEventListener("change",U);y("archive",()=>{let d=z();d.reason||s.archive.disabled||(o.push(d),s.archiveFilter.value!==d.field&&(s.archiveFilter.value="all"),ct(),e.toast("已在本页归档区间，不影响原计数。","ok"))}),y("clearPoints",async()=>{await R("清空本页快照？","删除本页 "+r.length+" 条快照，不可撤销。已归档的区间仍保留。","清空快照")&&(r=[],pt())}),y("clearArchives",async()=>{await R("清空本页全部归档？","删除本页 "+o.length+" 个区间，含筛选隐藏的区间，不可撤销。整机快照仍保留。","清空归档")&&(o=[],ct())}),y("exportRecords",()=>j("traffic-snapshots.csv","包含本地采样时间、整机累计字节和各归档区间。",_e(r,o)));function Y(d,m=!1){s.jsonMsg.hidden=!1,s.jsonMsg.classList.toggle("tr-warn",m),g("jsonMsg",d)}y("exportJson",async()=>{let d;try{d=Ae(r,o)}catch{Y("无法生成档案。请检查时间和快照口径，原记录保留。",!0);return}let m=r.length+" 条快照、"+o.length+" 个区间";if(!await R("备份整机档案？","共 "+m+"。含本页采样时间和用量，请私密保管。此档案可在下次打开后手动恢复。","下载 JSON"))return;e.download("qingliu-traffic-v1.json",d,"application/json;charset=utf-8")===!1?Y("下载未能发起，所有记录仍在本页。",!0):Y("请在浏览器下载记录中核对 JSON 档案。确认保存后再关页。")}),y("chooseJson",()=>s.jsonFile.click()),s.jsonFile.addEventListener("change",async()=>{let d=s.jsonFile.files?.[0];if(s.jsonFile.value="",!d||!i||a||p!=="history"||t.closest("[hidden]")||document.hidden)return;if(!/\.json$/i.test(d.name)||!d.size||d.size>131072){Y("请选择 128 KiB 以内的澄流 .json 文件。CSV 不能用于恢复。",!0);return}let m=l;a=!0,c="json",Y("正在本地校验档案…");try{let u=await d.text();if(!i||m!==l)return;let q;try{q=ye(u)}catch(G){Y(G.message+" 本页记录未变。",!0);return}let E=[...q.points.map(G=>G.time),...q.archived.flatMap(G=>[G.from,G.to])],P="将恢复 "+q.points.length+" 条快照、"+q.archived.length+" 个区间，时间范围 "+H(Math.min(...E))+" 至 "+H(Math.max(...E))+"。",X=r.length+o.length>0?"将覆盖本页 "+r.length+" 条快照和 "+o.length+" 个区间，无法撤销。如需保留，请先取消并备份。":"",A=await R("恢复整机档案到本页？",P+X+"档案无设备标识。请确认来源与卡号一致。预算和旧表分析不会更改。","确认恢复");if(!i||m!==l)return;if(!A){Y("已取消恢复，本页记录未变。");return}r=q.points,o=q.archived,s.archiveFilter.value="all",pt(),Y("已恢复至本页，未写入设备。刷新或关闭页面会清除记录。")}catch{i&&m===l&&Y("档案读取失败，请核对文件并重试。",!0)}finally{m===l&&(a=!1,c="")}});function ut(){g("merge",w.size?"合并已选 ("+w.size+")":"合并已选"),s.merge.disabled=w.size<2,s.uncheck.hidden=!w.size,s.undo.disabled=!v.length}function K(d=0){s.ranking.hidden=!x.length,s.rankHint.hidden=!!x.length;let m=s.scope.value==="day",{records:u,total:q}=we(x,m);g("rankCount",(m?"导出当日":"报表周期")+" · "+u.length+" 组设备合计"),g("rankTotal",L(q)),g("rankTop",q?"首位占比 "+(u[0].total*100/q).toFixed(1)+"%":"无流量");let E=Math.ceil(u.length/16);b=Math.max(0,Math.min(d,E-1));let P=b*16;s.pages.hidden=E<=1,s.previous.disabled=b===0,s.next.disabled=b>=E-1,g("pageStatus","第 "+(b+1)+" / "+E+" 页 · 勾选跨页保留");let X=document.createDocumentFragment();u.slice(P,P+16).forEach(({item:A,up:G,down:it,total:ft},f)=>{let h=document.createElement("div");h.className="tr-device";let k=document.createElement("label");k.className="tr-choice";let F=document.createElement("input");F.type="checkbox",F.checked=w.has(A.id),F.addEventListener("change",()=>{F.checked?w.add(A.id):w.delete(A.id),ut()});let Z=A.ids.length===1?"设备 "+rt(A.id):"组 "+rt(A.id)+" · "+A.ids.length+" 行";k.append(F,document.createTextNode(Z));let I=document.createElement("input");I.className="tr-note",I.type="text",I.autocomplete="off",I.spellcheck=!1,I.maxLength=24,I.placeholder="备注（本页）",I.setAttribute("aria-label",Z+" 备注"),I.value=A.note,I.addEventListener("input",()=>{A.note=I.value.slice(0,24)});let tt=document.createElement("div");tt.className="tr-dev-body";let wt=document.createElement("div");wt.className="tr-bar";let Vt=document.createElement("div"),Ot=q?ft*100/q:0;Vt.style.width=Ot.toFixed(2)+"%",wt.append(Vt);let Ft=document.createElement("div");Ft.className="between";let Dt=document.createElement("span");Dt.textContent="第 "+(P+f+1)+" 名";let Ht=document.createElement("strong");Ht.textContent=L(ft)+" · "+Ot.toFixed(1)+"%",Ft.append(Dt,Ht);let Rt=document.createElement("div");if(Rt.className="tr-small",Rt.textContent="下载 "+L(it)+" · 上传 "+L(G),tt.append(Ft,wt,Rt),A.ids.length>1){let Gt=document.createElement("details"),Jt=document.createElement("summary");Jt.textContent="查看原表行号",Gt.append(Jt,document.createTextNode(A.ids.join("、"))),tt.append(Gt)}h.append(k,tt,I),X.append(h)}),s.rankRows.replaceChildren(X),s.rankRows.scrollTop=0,ut()}s.scope.addEventListener("change",()=>K()),y("previous",()=>K(b-1)),y("next",()=>K(b+1)),y("uncheck",()=>{w.clear(),s.rankRows.querySelectorAll('input[type="checkbox"]').forEach(d=>{d.checked=!1}),ut()});function D(d,m=!1){s.importMsg.classList.toggle("tr-warn",m),g("importMsg",d)}async function mt(d){let m=l,u;try{u=Ie(d)}catch(q){D(q.message+(x.length?" 原报表未更改。":""),!0);return}if(x.length&&!await R("替换本页报表？","现有的设备排名、合并和备注将被清除，原文件不受影响。","替换本页数据")){i&&l===m&&D("已取消替换，原报表仍在。");return}!i||m!==l||(x=u,v=[],w.clear(),s.scope.value="period",K(),D("已读取 "+x.length+" 条设备明细，身份字段已舍弃。"))}y("choose",()=>s.file.click()),s.file.addEventListener("change",async()=>{let d=s.file.files?.[0];if(s.file.value="",!d||!i||a||t.closest("[hidden]")||document.hidden||T.some(u=>u.dataset.trScreen==="report"&&u.hidden))return;if(!/\.(csv|txt)$/i.test(d.name)||d.size>2097152){D("只接受 2 MiB 以内的 .csv 或 .txt 文本。",!0);return}let m=l;a=!0,c="csv",D("正在读取本地文件…");try{let u=await d.text();i&&l===m&&await mt(u)}catch{i&&l===m&&D("文件读取失败，请选择 UTF-8 文本或尝试粘贴。",!0)}finally{l===m&&(a=!1,c="")}}),y("pasteToggle",()=>{$(s.paster.hidden),s.paster.hidden||s.paste.focus()}),y("discardPaste",async()=>{s.paste.value&&await R("清空粘贴的文字？","此操作只清空输入框，已分析的报表不变。","清空输入")?(s.paste.value="",D("输入已清空。")):s.paste.value||D("输入框已经是空的。")}),y("parse",async()=>{let d=l,m=s.paste.value;m.trim()&&!await R("分析并清空粘贴内容？","无论格式是否正确，分析后都会清空输入框。仅在本地处理，不保留设备身份。","分析并清空")||(await mt(m),i&&d===l&&s.paste.value===m&&(s.paste.value=""))}),y("merge",async()=>{if(w.size<2)return;let d=v.length>=20?" 将移除最早的一步撤销记录。":"";if(!await R("合并本页已选的设备？","将 "+w.size+" 行按同一设备合计。新组备注为空，最多可撤销 20 步。"+d,"合并"))return;let m=Ue(x,w);v.push(x),v.length>20&&v.shift(),x=m,w.clear(),K(),D("已合并，仅影响本页排行。")}),y("undo",async()=>{!v.length||!await R("撤销上次合并？","还原合并前的设备及其备注。合并组新填写的备注将丢失。","撤销合并")||(x=v.pop(),w.clear(),K(),D("已撤销一次合并。"))}),y("clearRank",async()=>{await R("从本页移除报表？","清空设备明细、备注和合并记录，不可撤销。不会改变原文件。","移除报表")&&(x=[],v=[],w.clear(),K(),D("报表已移除。"))}),y("exportRank",()=>j("traffic-anonymous.csv","包含合并行数、周期与导出当日的字节数。重新编号，不含备注、原始行号、名称、IP 或 MAC。",Pe(x)));function et(d){if(!i)return;n=me(d);let m=d?.status!=="ok";g("readState",m?"未收到已登录的后台读数":n.time==null?"暂时没有采样时间":"本页读取 "+qt(n.time)+" · 整机"),g("month",L(n.monthly)),g("origin",n.origin),g("daily",L(n.daily)),g("cycle",L(n.cycle)),g("cycleId",n.cycleId),g("monthRx",L(n.monthlyRx)),g("monthTx",L(n.monthlyTx)),g("rx",L(n.rx,!0)),g("tx",L(n.tx,!0)),g("clients",n.clients==null?"Wi-Fi 台数未知":"Wi-Fi "+n.clients+" 台");let u=Oe(m?[]:d.history);s.area.setAttribute("d",u.rx.fill),s.curveRx.setAttribute("d",u.rx.stroke),s.curveTx.setAttribute("d",u.tx.stroke),s.waiting.hidden=u.ready,g("peak",u.ready?"区间峰值 "+L(u.top,!0):""),g("firstTime",u.ready&&u.start!=null?qt(u.start):""),g("lastTime",u.ready&&u.end!=null?qt(u.end):""),g("count",u.ready?"最近 "+u.count+" 点":""),V(),zt()}return C("overview"),pt(),et(null),{update:et,conceal:M,reset(){s.budget.value=String(e.prefs().budget||0),V()},destroy(){l++,i=!1,r=[],o=[],x=[],v=[],w.clear(),s.paste.value="",s.file.value="",s.jsonFile.value="",s.rankRows.replaceChildren(),t.replaceChildren()}}}var ke=`:host{all:initial;display:block;width:100%;box-sizing:border-box;min-width:0;max-width:100%;margin:14px auto;isolation:isolate}
+.ql{
+  --ink:#163338;--brand:#007362;--tint:#e2f5ee;--soft:#f2f6f5;--paper:#fff;--line:#d8e5e1;--muted:#536c71;--warn:#925314;--danger:#ac3725;
+  --button:#fff;--onbrand:white;--mono:ui-monospace,Consolas,monospace;--shadow:0 6px 22px #0c433405;
+  font:15px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+  -webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums;font-synthesis:weight;box-sizing:border-box;
+  container:ql / inline-size;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:21px;text-align:left;
+  margin:0 auto;position:relative;width:100%;max-width:1160px;overflow-wrap:anywhere;color-scheme:light
+}
+.ql[data-mode=pro]{--ink:#eff7ff;--brand:#81d8ff;--tint:#153f58;--soft:#162735;--paper:#1b3244;--line:#345066;--button:#13405c;--muted:#afc7d7;--onbrand:#06263a;--warn:#ffce93;--danger:#ffac9e;--shadow:none;border-radius:12px;color-scheme:dark}
+*,*::after,*::before{box-sizing:border-box}
+[hidden],.ql[data-mode=easy] .only-pro,.ql[data-mode=pro] .only-easy{display:none!important}
+.ql :where(div,section,article,header,main,p,button,span,label,input,textarea,select){min-width:0}
+p,h1,h2,h3,h4,small{margin:0;line-height:1.6}p{font-size:14px}h3,.title{font-size:16px;font-weight:700;line-height:1.5}
+h2{font-size:21px;line-height:1.45;letter-spacing:-.5px}small,.muted{font-size:13px;color:var(--muted)}b,strong{font-weight:700}
+h3>.ql-ico{vertical-align:-3px;color:var(--brand);margin-right:4px}
+button,input,textarea,select{font:inherit;font-size:14px;line-height:1.45;color:var(--ink);max-width:100%;border:1px solid var(--line);background:var(--button);border-radius:10px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-weight:600;min-height:38px;max-width:100%;padding:8px 14px;white-space:normal;overflow-wrap:anywhere;text-align:center;transition:background .15s ease,border-color .15s ease}
+button:disabled{opacity:.47;cursor:not-allowed}button:not(:disabled):hover{border-color:var(--brand);background:var(--tint);color:var(--brand)}
+button:active:not(:disabled){filter:brightness(.94)}
+button.primary{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}button.primary:not(:disabled):hover{background:var(--brand);color:var(--onbrand);filter:brightness(1.06)}
+button.plain{border:0;background:none;color:var(--brand);padding:7px 10px}
+button[aria-pressed=true]:not(.plain):not(.primary){background:var(--tint);color:var(--brand)}
+.ql .danger{color:var(--danger)}*:focus-visible{outline:3px solid var(--brand);outline-offset:2px}summary{cursor:pointer}
+label{font-size:14px}input,select,textarea{padding:9px 10px;min-height:39px}input[type=checkbox],input[type=radio]{padding:0;min-height:0;width:18px;height:18px;accent-color:var(--brand)}
+textarea{width:100%;resize:vertical;font:13px/1.6 var(--mono)}code,pre{font-family:var(--mono);font-size:13px}
+.row,.between,.classic{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+[data-mode=pro] .panel{border-radius:10px}
+.classic{background:var(--paper);padding:12px 15px;border-left:4px solid var(--brand);border-radius:5px;font-size:14px}
+.classic>span{color:var(--muted);font-size:13px}
+.hint{background:var(--tint);color:var(--brand);font-size:13px;line-height:1.65;padding:11px 14px;border-radius:11px}
+.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:4px 9px;background:var(--tint);color:var(--brand);border-radius:8px}
+.ql-ico{display:inline-block;flex-shrink:0;vertical-align:middle}
+.ql-head,.ql-footer{padding:15px 23px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ql-head{background:var(--paper);border-radius:inherit}
+.ql:has(.ql-inside:not([hidden])) .ql-head{border-radius:20px 20px 0 0}
+.ql-logotype{display:flex;align-items:center;gap:9px}.ql-logotype b{font-size:20px;font-weight:800;letter-spacing:1.6px}.ql-logotype span:last-child{font-size:12px;font-weight:500;letter-spacing:1px;color:var(--muted)}
+.ql-logo,.ql-leaf{width:36px;height:36px;border-radius:12px;background:var(--brand);color:var(--onbrand);display:inline-grid;place-items:center;flex-shrink:0}
+.ql-iconbtn{width:36px;height:36px;min-height:36px;padding:0!important;color:var(--muted)!important}
+.ql-iconbtn[aria-expanded=false]{transform:rotate(-90deg)}
+.ql-seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--soft);gap:3px;min-width:0}
+.ql-seg button{background:none;border:0;color:var(--muted);padding:5px 13px;min-height:31px;font-size:13px;border-radius:8px}
+.ql .ql-seg button[aria-pressed=true]:not(.plain){background:var(--paper);color:var(--brand);box-shadow:0 1px 5px #00222315}
+.ql-nav{display:flex;padding:0 22px;gap:23px;background:var(--paper);border-bottom:1px solid var(--line)}
+.ql-nav button{border:0;border-radius:0;background:none;min-height:46px;color:var(--muted);font-size:15px;padding:8px 8px 12px;position:relative}
+.ql .ql-nav button[aria-pressed=true]:not(.plain){background:none;color:var(--brand)}
+.ql-nav button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:6px;right:6px;height:3px;border-radius:4px 4px 0 0;background:var(--brand)}
+.ql-main{padding:18px 22px 0}
+.ql-welcome{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:14px 16px;border-radius:14px;background:var(--tint);border:1px solid var(--line)}
+.ql-leaf{color:var(--brand);background:var(--paper)}
+.ql-welcome p{font-size:13px;color:var(--muted);margin-top:2px}
+.ql-welcome button{white-space:nowrap;margin-left:auto;flex-shrink:0}
+.ql-overline{margin:0 0 13px}
+.ql-samplebar{gap:4px}.ql-samplebar #clock{color:var(--muted);font-size:12px;margin-right:4px}.ql-samplebar button{font-size:13px;min-height:33px}
+#status{margin-bottom:12px;background:var(--paper);color:var(--warn);border-left:3px solid var(--warn)}
+.ql-footer{font-size:12px;color:var(--muted)}.ql-footer span{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ql-radio-top,.ql-radio-bottom{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+.ql-hero{background:radial-gradient(ellipse at 96% 5%,#1c8678 0%,transparent 64%),linear-gradient(128deg,#0c383c,#07584f);color:#fff;border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between}
+.ql[data-mode=pro] .ql-hero{background:linear-gradient(132deg,#124366,#12566a)}
+.ql-eyebrow,.ql-net{display:inline-flex;align-items:center;font-size:14px;gap:8px;font-weight:600}.ql-net{border:1px solid #ffffff47;background:#ffffff10;padding:2px 11px;border-radius:20px}
+.ql-gauge-row,.ql-hero-footer{display:flex;align-items:center;justify-content:space-around;gap:12px}
+.ql-gauge-row{padding:12px 0}.ql-hero-footer{justify-content:space-between;border-top:1px solid #ffffff30;font-size:12px;color:#c7e9e4;padding-top:10px}
+.ql-arc{position:relative;flex-basis:53%;max-width:214px}
+.ql-arc svg{display:block;width:100%}.ql-arc>div{position:absolute;left:0;right:0;top:33%;display:flex;flex-direction:column;align-items:center}
+.ql-arc strong{font-size:clamp(25px,4.45cqi,44px);line-height:1.16;letter-spacing:-1px;font-family:system-ui,sans-serif}
+.ql-arc small{font-size:12px;color:#d2eee8}.ql-grade{max-width:45%}.ql-grade strong{display:block;font-size:20px;letter-spacing:.2px}.ql-grade span{display:block;font-size:14px;margin-top:5px;color:#c4ede7}
+.ql-snapshot{display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.ql-fields,.ql-checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ql-snapshot .ql-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ql-f{padding:9px 10px;background:var(--soft);border-radius:11px}
+.ql-f small,.ql-f strong{display:block}.ql-f small{font-size:12px}.ql-f strong{font-size:15px;line-height:1.42;margin-top:3px}.ql-snapshot .ql-f strong{font-size:18px}
+.ql-trend{display:flex;flex-direction:column;justify-content:space-between}
+.ql-trend .ql-fields{gap:6px}.ql-trend .ql-f{padding:9px 7px}
+.ql-trend .ql-f strong{font-size:14px}
+.ql-legend{margin-top:14px;font-size:12px}.ql-plot{position:relative;height:104px;display:grid;place-items:center}
+.ql-plot svg{width:100%;height:100%;position:absolute;inset:0}
+[data-q=empty]{position:relative;font-size:12px;background:var(--paper);padding:0 5px;transform:translateY(23px)}
+[data-q=empty]:empty{display:none}
+[data-q=endpt]{display:block;position:absolute;width:9px;height:9px;border-radius:50%;border:1px solid var(--paper);transform:translate(-50%,-50%);box-shadow:0 0 0 4px #12867320}
+.ql-axis{margin:1px 0 12px;min-height:19px}.ql-axis small{font-size:11px}
+.ql-export{margin-top:14px}
+.ql-export button,.ql-compare button{font-size:13px}
+.ql-compare>p{margin:10px 0 14px}.ql-compare{display:flex;flex-direction:column}
+.ql-pair{margin-bottom:14px}
+.ql-pair>div{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;padding:13px 0;border-top:1px solid var(--line)}.ql-pair small{display:block;font-size:12px}.ql-pair strong{font-size:15px}.ql-pair button{padding:7px 12px}.ql-compare .hint{margin-top:auto}
+.ql-checks .ql-f strong{font-size:19px}
+.ql-vitals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ql-vital{display:flex;gap:13px;align-items:center}
+.ql-meter{border-radius:50%;background:conic-gradient(var(--tone,var(--brand)) var(--amount,0%),var(--line) 0);width:80px;height:80px;flex:none;display:grid;place-items:center}
+.ql-meter>div{width:68px;height:68px;background:var(--paper);border-radius:50%;display:grid;place-content:center;justify-items:center}.ql-meter b{font-size:20px;line-height:1.13}.ql-meter small{font-size:11px}
+.ql-cores .muted{margin:8px 0 14px}.ql-core{display:grid;grid-template-columns:54px 1fr 47px;gap:6px;align-items:center;font:13px/1.45 var(--mono);margin:10px 0}
+.ql-core small{grid-column:2/-1;font-size:11px}.ql-core b{text-align:right}
+.ql-track{background:var(--line);height:8px;border-radius:5px;overflow:hidden}.ql-track i{display:block;height:100%;border-radius:5px;background:var(--brand)}
+.ql-warn{border:1px solid var(--warn);color:var(--warn);background:var(--paper)}
+.ql-na{padding:13px;background:var(--soft);border-radius:11px;font-size:14px}
+.ql-na p{margin-top:5px;color:var(--muted);font-size:13px}.ql-na span{font-size:12px;color:var(--warn)}
+#toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);max-width:min(460px,90vw);width:max-content;background:#15363e;color:white;z-index:3000;border-radius:10px;padding:12px 18px;font-size:14px;pointer-events:none;box-shadow:0 6px 25px #0c192533}
+#toast[data-kind=warn]{background:#80391b}#toast[data-kind=ok]{background:#115549}
+dialog{position:fixed;inset:0;width:min(460px,92vw);max-height:84vh;overflow:auto;margin:auto;padding:22px;box-shadow:0 16px 65px #001d3550;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:17px;z-index:4000}
+dialog::backdrop{background:#0b212e85}dialog:not([open]){display:none}
+.ql-form{margin-top:13px}.ql-form label:not(.row){display:grid;gap:6px}.ql-form h3{font-size:15px}.ql-form p{color:var(--muted)}
+.ql-modal-body{margin:10px 0 18px;white-space:pre-line}.ql-modal-actions{justify-content:flex-end}
+@container ql (max-width:840px){
+ .ql-radio-top,.ql-radio-bottom,.cols{grid-template-columns:minmax(0,1fr)}
+ .ql-radio-top{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ql-vital{padding:13px;gap:8px;flex-direction:column;text-align:center}.ql-vital h3{font-size:14px}
+ .ql-snapshot .ql-f strong{font-size:15px}.ql-nav{gap:8px}
+ .ql-hero{padding:17px}.ql-grade strong{font-size:17px}
+}
+@container ql (max-width:650px){
+ .ql-radio-top{grid-template-columns:minmax(0,1fr)}
+ .ql-head{padding:12px 13px;gap:7px}.ql-main{padding:12px 11px 0}.ql-footer{padding:13px;font-size:11px}
+ .ql-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:0 6px}
+ .ql-nav button{gap:4px;padding:9px 1px 10px;min-height:43px;font-size:14px}
+ .ql-logotype{gap:5px}.ql-logotype span:last-child{display:none}.ql-logotype b{font-size:17px}
+ .ql-logo{width:29px;height:29px;border-radius:9px}
+ .ql-head-actions{gap:1px}.ql-iconbtn{width:32px}.ql-seg button{padding:5px 10px}.ql-arc strong{font-size:clamp(24px,8.8cqi,38px)}
+ .ql-welcome{align-items:flex-start;gap:8px;padding:12px}.ql-leaf{display:none}.ql-welcome strong{font-size:14px}.ql-welcome button{padding:0 3px;font-size:13px;min-height:29px}
+ .ql-overline h2{font-size:18px}.ql-overline{gap:5px}
+ .ql-samplebar{gap:1px}.ql-samplebar button{padding:5px;gap:4px}.ql-samplebar #clock{font-size:11px}
+ .ql-fields,.ql-checks{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .panel{padding:14px}.ql-f{padding:9px}.stack,.cols,.ql-radio-bottom,.ql-radio-top{gap:11px}
+ .ql-vitals{gap:7px}.ql-vital{padding:10px 4px}.ql-vital .muted{font-size:11px}.ql-vital h3{font-size:13px}.ql-meter{width:68px;height:68px}.ql-meter>div{width:57px;height:57px}.ql-meter b{font-size:17px}
+ input,textarea,select{font-size:16px}button{padding:9px 12px}
+ .ql-hero{padding:16px 18px}.ql-gauge-row{padding:7px 0}.ql-grade strong{font-size:18px}
+}
+@container ql (max-width:385px){
+ .ql-head{padding:10px 9px}.ql-nav button{flex-direction:column;font-size:12px}.ql-logotype b{font-size:15px}
+ .ql-iconbtn{width:29px;min-height:32px}.ql-seg button{font-size:12px;padding:5px 8px}.ql-vital .muted{display:none}
+ .ql-overline{gap:4px}.ql-overline h2{font-size:17px}.ql-hero-footer{font-size:11px}.ql-grade strong{font-size:15px}
+ .ql-samplebar button svg{display:none}.ql-samplebar button{font-size:12px}
+}
+@supports not (container-type:inline-size){.ql-radio-top,.ql-radio-bottom,.cols,.ql-vitals{display:flex;flex-wrap:wrap}.ql-radio-top>*,.ql-radio-bottom>*,.cols>*,.ql-vitals>*{flex:1 1 310px}.ql-nav{gap:2px;flex-wrap:wrap}.ql-arc strong{font-size:28px}.ql-fields,.ql-checks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 小屏优先展示可操作内容；所有禁用状态只用于有明确前置条件的动作。 */
+.ql-intro-action{flex-shrink:0;margin-left:auto}
+.ql-intro-action button{margin-left:0}
+button:disabled{opacity:.66}
+.ql-extrema{font-size:12px;line-height:1.45;margin-top:9px}
+.ql-extrema:empty{display:none}
+.ql-pair-tools{margin-top:11px}
+.ql-pair small{font-size:11.5px}
+#notice{margin-bottom:12px;padding:8px 14px}
+.ql-trend .ql-seg{background:var(--soft)}
+.ql-hero .ql-arc strong{font-size:36px;font-size:clamp(24px,4cqi,43px)}
+.ql p, .ql small{word-break:normal}
+[data-mode=pro] .ql-nav button[aria-pressed=true]{background:var(--tint)}
+[data-mode=pro] .ql-head{border-radius:11px 11px 0 0}
+.ql-welcome p,.ql-hero-footer{line-height:1.6}
+.ql-form .ql-modal-actions{margin-left:auto}
+@container ql (max-width:840px){
+ .ql-radio-bottom .ql-compare{grid-row:1}
+ .ql-hero .ql-arc strong{font-size:clamp(22px,4cqi,32px)}
+}
+@container ql (max-width:650px){
+ .ql-welcome{flex-wrap:wrap;gap:6px}
+ .ql-intro-action{width:auto;margin-left:0;gap:8px}
+ .ql-intro-action button{padding:6px 12px;min-height:33px}
+ .ql-hero .ql-arc strong{font-size:clamp(22px,8.5cqi,36px)}
+ .ql-radio-top{display:contents}
+ .ql-radio-bottom{display:contents}
+ .ql-radio-bottom .ql-compare{order:1}
+ .ql-radio-top .ql-hero{order:0}
+ .ql-radio-top .ql-snapshot{order:2}
+ .ql-radio-bottom .ql-trend{order:3}
+ [data-view=network]>.stack>.only-pro.stack{order:4}
+ .ql-compare .ql-pair>div{padding:10px 0}
+ .ql-pair>div{grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+ .ql-pair>div strong{font-size:14px}.ql-pair button{padding-inline:10px}
+ .ql-head-actions button{min-height:36px}
+ .ql-seg{gap:0}
+ .ql-fields small{font-size:12px}
+ .ql-checks .ql-f strong{font-size:16px}
+ .ql-modal-actions button{min-height:42px}
+}
+`;var Se=`/* 流量面板只使用宿主主题色。 */
+.tr-wrap {
+  min-width:0; overflow-wrap:anywhere; color:var(--ink); font-variant-numeric:tabular-nums;
+}
+.tr-wrap [hidden] { display:none !important }
+.tr-wrap p { margin:0; line-height:1.65 }
+.tr-wrap input:not([type=checkbox]),.tr-wrap textarea,.tr-wrap select { min-width:0; max-width:100% }
+.tr-wrap input[type=checkbox] { width:17px; height:17px; min-width:17px; accent-color:var(--brand) }
+.tr-tabs {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; padding:4px;
+  background:var(--soft); border:1px solid var(--line); border-radius:14px;
+}
+.tr-wrap .tr-tabs button {
+  background:transparent; color:var(--muted); border:0; padding:8px 5px; font-weight:600;
+  text-align:center; border-radius:10px; font-size:14px; white-space:normal;
+}
+.tr-wrap .tr-tabs button[aria-pressed=true] {
+  background:var(--paper); box-shadow:0 1px 5px #11383712; color:var(--brand);
+}
+.tr-wrap .tr-classic [aria-pressed=true] { background:var(--tint); border-color:var(--brand); color:var(--brand) }
+.tr-dash { display:grid; grid-template-columns:minmax(0,1.28fr) minmax(288px,1fr); gap:14px; min-width:0 }
+.tr-dash>.panel { min-width:0 }
+.tr-heading { padding:0 3px }
+.tr-speed { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding-top:15px }
+.tr-speed strong,.tr-kpis strong,.tr-meter strong,.tr-summary strong {
+  display:block; font-size:20px; letter-spacing:-.5px; line-height:1.43; font-weight:700; color:var(--ink);
+}
+.tr-key,.tr-y,.tr-times,.tr-kpis span,.tr-kpis small,.tr-small,.tr-range label {
+  font-size:12.5px; line-height:1.55; color:var(--muted);
+}
+.tr-key { display:inline-flex; gap:7px; align-items:center }
+.tr-key:before { content:""; width:17px; border-top:3px solid var(--brand) }
+.tr-key.tr-tx:before { border-top:3px dashed var(--warn) }
+.tr-graphic { position:relative; padding-top:23px; margin-top:9px }
+.tr-y { position:absolute; inset:0 auto auto 0 }
+.tr-graphic svg { width:100%; height:110px; display:block; overflow:visible }
+.tr-grid,.tr-trace { fill:none; vector-effect:non-scaling-stroke }
+.tr-grid { stroke:var(--line); stroke-width:1; stroke-dasharray:3 4 }
+.tr-trace { stroke:var(--brand); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round }
+.tr-area { fill:var(--brand); fill-opacity:.1 }
+.tr-trace.tr-up { stroke-width:2; stroke:var(--warn); stroke-dasharray:5 4 }
+.tr-empty { position:absolute; inset:15px 0 0; display:grid; place-items:center; color:var(--muted); font-size:13px }
+.tr-times { min-height:19px; font-size:11px; margin-bottom:9px }
+.tr-usage { display:flex; flex-direction:column; gap:9px }
+.tr-meter { display:grid; gap:15px; grid-template-columns:100px minmax(0,1fr); align-items:center; flex:1; margin:7px 0 }
+.tr-meter .muted { margin-top:6px }
+.tr-circle { position:relative; display:grid; place-items:center }
+.tr-circle svg { width:100%; transform:rotate(-90deg) }
+.tr-track,.tr-fill { fill:none; stroke:var(--line); stroke-width:8 }
+.tr-fill { stroke:var(--brand) }
+.tr-warn.tr-fill { stroke:var(--warn) }
+.tr-wrap .tr-warn:not(.tr-fill) { color:var(--warn) }
+.tr-circle strong { position:absolute; font-size:16px; color:var(--brand) }
+.tr-set { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px }
+.tr-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px }
+.tr-kpis strong { font-size:18px; padding-top:3px }
+.tr-kpis small { display:block; font-size:11px }
+.tr-box { display:flex; flex-direction:column; gap:12px; min-width:0 }
+.tr-box textarea { width:100%; min-height:96px; margin-bottom:5px; resize:vertical }
+.tr-range { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 120px }
+.tr-range select { display:block; width:100%; margin-top:4px }
+.tr-summary { background:var(--tint); border-radius:14px; padding:14px }
+.tr-summary strong { color:var(--brand); font-size:17px }
+.tr-table { max-height:330px; overflow:auto; color:var(--muted); font-size:13px }
+.tr-table table { width:100%; border-collapse:collapse; font-size:12.5px; line-height:1.6 }
+.tr-table td,.tr-table th { text-align:left; padding:7px; white-space:nowrap; border-bottom:1px solid var(--line) }
+.tr-table th { position:sticky; top:0; background:var(--soft); color:var(--ink); font-weight:600 }
+.tr-device { display:grid; align-items:center; gap:18px; grid-template-columns:110px minmax(0,1fr) 145px; padding:14px 0; border-top:1px solid var(--line) }
+.tr-device:last-child { padding-bottom:3px }
+.tr-choice { display:flex; align-items:center; gap:5px; cursor:pointer; font-size:13px; font-weight:600 }
+.tr-dev-body { font-size:12px; color:var(--muted) }
+.tr-dev-body strong { color:var(--ink); font-size:14px }
+.tr-dev-body summary { cursor:pointer; color:var(--brand) }
+.tr-bar { background:var(--soft); border-radius:4px; margin:6px 0; height:7px; overflow:hidden }
+.tr-bar div { height:100%; border-radius:4px; background:var(--brand) }
+.tr-archive-bars { display:grid; gap:8px; font-size:13px }
+.tr-archive-bars .tr-bar { margin:5px 0 3px }
+.tr-archive-bars strong { color:var(--brand) }
+.tr-note { width:100% }
+.tr-rankRows { max-height:520px; overflow:auto; padding:2px 6px }
+.tr-help dl { margin:0 0 3px }
+.tr-help dt { font-weight:600; margin:15px 0 3px; color:var(--ink); font-size:14px }
+.tr-help dd { line-height:1.7; font-size:13.5px; color:var(--muted); margin:0 }
+@container ql (max-width:720px){
+  .tr-dash { grid-template-columns:minmax(0,1fr) }
+  .tr-usage { order:-1 }
+  .tr-range { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
+  .tr-range label:last-child { grid-column:1/-1 }
+}
+@container ql (max-width:620px){
+  .tr-kpis { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .tr-device { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px }
+  .tr-dev-body { grid-column:1/-1; grid-row:2 }
+  .tr-rankRows { max-height:none; padding:0 }
+  .tr-range { grid-template-columns:minmax(0,1fr) }
+}
+@container ql (max-width:430px){
+  .tr-wrap .tr-tabs button { font-size:12px; padding:8px 0 }
+  .tr-meter { grid-template-columns:85px minmax(0,1fr); gap:10px }
+  .tr-speed strong,.tr-kpis strong { font-size:16px }
+  .tr-heading { padding:0 }
+}
+@container ql (max-width:339px){
+  .tr-tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .tr-set { grid-template-columns:1fr }
+  .tr-circle strong { font-size:14px }
+  .tr-meter { grid-template-columns:72px minmax(0,1fr) }
+}
+@supports not (container-type:inline-size) {
+  .tr-dash,.tr-device,.tr-range { grid-template-columns:minmax(0,1fr) }
+  .tr-kpis,.tr-tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+`;var _t="qingliu-local-v1-widget",ze="qingliu.local.preferences.v1",$t=[["network","网络","信号与位置","网络与射频控制台",de],["state","状态","设备状态","温度内存监管与 CPU 调节器",ce],["traffic","流量","流量与用量","设备流量监控 · 本地分析",qe],["tools","维护","权限与兼容性","调试、权限和系统保护",pe]],at=(t,e,n="")=>`<button type="button" data-act="${t}" class="${n}">${e}</button>`,Bt=(t,e,n)=>`<button type="button" class="plain ql-iconbtn" data-act="${t}" aria-label="${n}" title="${n}">${_(e,20)}</button>`;function Ge(t,e){if(document.getElementById(_t))return;let n=document.createElement("div");if(n.id=_t,typeof n.attachShadow!="function"){n.textContent="澄流需要支持 Shadow DOM 的浏览器。",t.appendChild(n);return}let i=n.attachShadow({mode:"closed"}),a=Et,l=!1,c=!0,p=!0,r=!1,o=!1,x="network",v,b,w,s=null,g=Wt(),S={},T=new Map;try{let f=JSON.parse(localStorage.getItem(ze)||"{}");a=Lt(f),l=f?.intro===!0}catch{c=!1}let $=document.createElement("style");$.textContent=[ke,Se].join(`
+`);let M=document.createElement("section");M.className="ql",M.setAttribute("aria-label","澄流本地助手"),M.innerHTML=`<header class="ql-head"><div class="ql-logotype"><span class="ql-logo">${_("wave",25)}</span><b>澄流</b><span>本地助手</span></div>
+   <div class="row ql-head-actions"><div class="ql-seg" role="group" aria-label="界面模式">${at("easy","简单")+at("pro","复杂")}</div>
+   ${Bt("help","help","使用指引")+Bt("settings","tune","设置")+Bt("fold","down","收起澄流")}</div></header>
+   <div class="ql-inside">
+    <nav class="ql-nav" aria-label="工作区">${$t.map(([f,h])=>`<button type="button" data-tab="${f}">${_(f,19)}<span>${h}</span></button>`).join("")}</nav>
+    <div class="ql-main">
+     <div class="ql-welcome" hidden><span class="ql-leaf">${_("safe",23)}</span><div><strong>第一次用？试试比较两个位置。</strong><p>先记下 A，换个位置等读数稳定，再记下 B。没有读数时也可在流量页分析 CSV。</p></div><div class="row ql-intro-action">${at("tour","去记录","primary")+at("dismiss","知道了","plain")}</div></div>
+     <div class="between ql-overline"><h2 id="title"></h2><div class="row ql-samplebar"><span id="clock"></span>${at("snap",_("sample",15)+"取样","plain")+at("pause",_("pause",15)+"暂停","plain")}</div></div>
+     <p role="status" class="hint" id="status" hidden></p>
+     <div class="hint ql-warn between" id="notice" hidden><span id="noticeText" aria-live="polite"></span>${at("noticeGo","查看状态","plain")}</div>
+     ${$t.map(([f,h])=>`<section data-view="${f}" aria-label="${h}" hidden></section>`).join("")}
+    </div>
+    <footer class="ql-footer between"><span>${_("safe",15)} 仅读取页面已有字段 · 不控制设备</span><span>澄流 1.0　<span id="store"></span></span></footer>
+   </div>
+   <div id="toast" role="status" hidden></div>
+   <dialog id="box" aria-labelledby="boxTitle"><div class="between"><h2 id="boxTitle">设置</h2>${Bt("close","close","关闭对话框")}</div><div id="content"></div></dialog>`,i.append($,M);let C=f=>i.querySelector(f),y=f=>C('[data-act="'+f+'"]'),R=(f,h)=>{let k=C(f);k.textContent!==h&&(k.textContent=h)},j=C("#box"),V=C("#content");e?t.appendChild(n):t.insertAdjacentElement("afterend",n);function z(f){a=Lt({...a,...f});try{localStorage.setItem(ze,JSON.stringify({...a,intro:l})),c=!0}catch{c=!1}R("#store",c?"本机偏好":"仅本页偏好")}function U(f,h="info"){if(!p)return;let k=C("#toast");clearTimeout(w),k.hidden=!1,k.textContent=f,k.dataset.kind=h,w=setTimeout(()=>{k.hidden=!0},h==="warn"?4400:2350)}function O(f=!1){j.open&&typeof j.close=="function"&&j.close(),j.removeAttribute("open"),V.replaceChildren();let h=s;s=null,h&&h(f)}function ct(f){j.hasAttribute("open")&&O(),R("#boxTitle",f),V.replaceChildren(),typeof j.showModal=="function"?j.showModal():j.setAttribute("open",""),j.scrollTop=0}function pt(f,h,k="确认"){if(!p||document.hidden||o||s)return Promise.resolve(!1);ct(f);let F=document.createElement("p");F.textContent=h,F.className="ql-modal-body";let Z=document.createElement("div");Z.className="row ql-modal-actions";let I=document.createElement("button"),tt=document.createElement("button");return I.type=tt.type="button",I.textContent="取消",tt.textContent=k,I.dataset.answer="no",tt.dataset.answer="yes",tt.className="primary",I.onclick=()=>O(),tt.onclick=()=>O(!0),Z.append(I,tt),V.append(F,Z),I.focus(),new Promise(wt=>{s=wt})}function zt(f,h,k="text/plain;charset=utf-8"){if(!p||o||document.hidden)return!1;let F=null;try{F=URL.createObjectURL(new Blob([h],{type:k}));let Z=document.createElement("a");return Z.download=f,Z.href=F,Z.hidden=!0,M.append(Z),Z.click(),Z.remove(),T.set(F,setTimeout(()=>{URL.revokeObjectURL(F),T.delete(F)},3e4)),U("已发起本地下载，请查看浏览器下载记录。"),!0}catch{return F&&URL.revokeObjectURL(F),U("浏览器未能发起下载。请允许本地文件下载后重试。","warn"),!1}}function xt(f){m(),ct("澄流设置"),V.innerHTML=`<div class="stack ql-form">
+      <p class="muted">只保存界面、采样间隔、提醒阈值与流量预算。文件和报表内容不会写入浏览器存储。</p>
+      <label>界面模式<select name="mode"><option value="0">简单 · 常用操作</option><option value="1">复杂 · 展开更多读数</option></select></label>
+      <label>本页读数间隔<select name="period">${[2,5,10,30].map(k=>`<option value="${k}">每 ${k} 秒</option>`).join("")}</select></label>
+      <label class="row"><input type="checkbox" name="alarm">达到阈值时在澄流内提示</label>
+      <div class="cols"><label>处理器温度（35–100℃）<input type="number" inputmode="numeric" name="heat" min="35" max="100"></label><label>内存占用（50–100%）<input type="number" inputmode="numeric" name="ram" min="50" max="100"></label></div>
+      <p class="muted">这是便于观察的个人提醒值，不是设备安全极限。流量预算可在流量页调整。${c?"偏好按当前浏览器和站点保存。":"此浏览器无法保存偏好，将只在本页生效。"}</p>
+      <p id="formWarn" class="danger" role="alert" hidden></p>
+      <div class="between">${at("defaults","恢复默认","plain danger")+at("apply","保存设置","primary")}</div></div>`;let h=k=>V.querySelector('[name="'+k+'"]');h("mode").value=a.pro?"1":"0",h("alarm").checked=a.alarm;for(let k of["period","heat","ram"])h(k).value=a[k];f==="heat"&&h("alarm").focus(),y("apply").onclick=()=>{let k=ot(h("heat").value,35,100),F=ot(h("ram").value,50,100);if(!Number.isInteger(k)||!Number.isInteger(F)){C("#formWarn").hidden=!1,R("#formWarn","请按提示填写有效范围内的整数。"),h(Number.isInteger(k)?"ram":"heat").focus();return}z({heat:k,ram:F,period:Number(h("period").value),alarm:h("alarm").checked,pro:h("mode").value==="1"}),O(),u(),d(),U(c?"设置已保存在当前浏览器。":"只能在当前页生效。","ok")},y("defaults").onclick=async()=>{if(O(),!await pt("恢复默认偏好？","恢复简单模式、5 秒间隔、关闭提醒、取消月预算。保留当前文件、会话记录和所有设备设置。","恢复默认")){p&&!document.hidden&&!o&&xt();return}z(Et),r=!1;for(let k in S)K(k,"reset");u(),d(),U("已恢复澄流默认偏好。","ok")}}function Y(){m(),ct("几分钟上手"),V.innerHTML=`<div class="stack ql-form">
+     <p class="hint">免 Root · 不请求外网 · 不写设备。所有采样都来自当前页面已有字段。其他插件和 UFI 仍可能自行联网。</p>
+     <div><h3>1　找个信号好的位置</h3><p>在网络页记下 A 和 B。尽量用同一制式、同一时间段比较。未显示信号时可先试本地工具。</p></div>
+     <div><h3>2　看温度和用量</h3><p>状态页显示趋势，设置中可开页面提醒。流量页填写月预算，留两个快照可看区间差值。</p></div>
+     <div><h3>3　用一份报表练习</h3><p>在流量页打开「旧表排行」，选择九列 CSV。可按报表周期或导出当日查看用量，备注与分组只留在本页。建议使用脱敏副本。</p></div>
+     <p class="muted">简单和复杂模式共用数据。取样只读取宿主缓存，不能证明字段刚刚刷新。收起澄流或隐藏网页会暂停采样。刷新或关闭页面将清除未导出的会话内容。</p>
+     ${at("done","明白了","primary")}</div>`,y("done").onclick=()=>{ut(),O()}}function ut(){l=!0,C(".ql-welcome").hidden=!0,z({})}function K(f,h,...k){try{S[f]?.[h]?.(...k)}catch{try{S[f]?.destroy?.()}catch{}S[f]=null;let F=C('[data-view="'+f+'"]');F.textContent="此工作区无法正常显示，已单独停用。请保留原文件，其他区域仍可用。"}}function D(){let f=$t.find(h=>h[0]===x);R("#title",f[a.pro?3:2])}function mt(){if(!v)return;let f={absent:"未连接 UFI 页面。仍可分析本地文件。",unknown:"无法确认登录状态，不读取设备字段。可使用离线文件工具。",locked:"后台未登录。设备数据不可用，本地文件工具仍可使用。"}[v.status]||"";v.still&&(f="本页读数已超过一分钟未变化。可能是后台缓存，不代表设备刚刚上报。");let h=v.data;v.status==="ok"&&!h.cores.length&&[...Object.values(h.g5),...Object.values(h.g4),h.network,h.rx,h.tx,h.temp,h.mem,h.cpu,h.clients,h.battery,h.monthly,h.daily,h.monthlyRx,h.monthlyTx,h.cycle,h.usb].every(F=>F===null)&&(f="当前宿主没有提供可识别的字段。本地工具仍可用。"),C("#status").hidden=!f,R("#status",f);let k=Mt(h,a);C("#notice").hidden=!k||x==="state",R("#noticeText",k?"达到自设提醒值 · "+k:""),y("tour").hidden=!Number.isFinite(h.power),R("#clock",(r?"已暂停 · ":"本页 ")+st(v.now)),y("pause").dataset.paused!==String(r)&&(y("pause").dataset.paused=String(r),y("pause").innerHTML=r?_("play",15)+"继续":_("pause",15)+"暂停"),K(x,"update",v)}function et(){if(!p||document.hidden||o)return;let f;try{f=window.UFI_DATA}catch{}v=g.sample(f),mt()}function d(){clearInterval(b),b=null,p&&!document.hidden&&!o&&!r&&(b=setInterval(et,a.period*1e3))}function m(){K("traffic","conceal")}function u(){m(),M.dataset.mode=a.pro?"pro":"easy",y("easy").setAttribute("aria-pressed",String(!a.pro)),y("pro").setAttribute("aria-pressed",String(a.pro));for(let f in S)K(f,"mode",a.pro);D(),mt()}function q(f){x!==f&&m(),x=f;for(let h of i.querySelectorAll("[data-tab]"))h.setAttribute("aria-pressed",String(h.dataset.tab===f));for(let h of i.querySelectorAll("[data-view]"))h.hidden=h.dataset.view!==f;C(".ql-welcome").hidden=l||f!=="network",D(),mt()}function E(){document.hidden?(m(),s&&O()):!o&&!r&&et(),d()}function P(){o=!o,C(".ql-inside").hidden=o,y("fold").setAttribute("aria-expanded",String(!o)),y("fold").title=o?"展开澄流":"收起澄流",y("fold").setAttribute("aria-label",y("fold").title),m(),!o&&!r&&et(),d()}function X(){if(p){p=!1,clearInterval(b),clearTimeout(w),it.disconnect(),document.removeEventListener("visibilitychange",E),window.removeEventListener("pagehide",A),window.removeEventListener("pageshow",G);for(let[f,h]of T)clearTimeout(h),URL.revokeObjectURL(f);T.clear(),O();for(let f in S)K(f,"destroy");g.clear()}}function A(f){f.persisted?(clearInterval(b),m(),O()):X()}function G(f){f.persisted&&E()}let it=new MutationObserver(()=>{n.isConnected||X()}),ft={isPro:()=>a.pro,prefs:()=>a,save:z,toast:U,confirm:pt,download:zt,settings:xt,fresh:et};for(let[f,,,,h]of $t){let k=C('[data-view="'+f+'"]');try{S[f]=h(k,ft)||{}}catch{k.textContent="当前浏览器无法加载该工作区，其他工作区仍可用。"}}for(let f of i.querySelectorAll("[data-tab]"))f.onclick=()=>q(f.dataset.tab);y("easy").onclick=()=>{a.pro&&(z({pro:!1}),u())},y("pro").onclick=()=>{a.pro||(z({pro:!0}),u())},y("fold").onclick=P,y("fold").setAttribute("aria-expanded","true"),y("help").onclick=Y,y("settings").onclick=()=>xt(),y("close").onclick=()=>O(),j.addEventListener("cancel",f=>{f.preventDefault(),O()}),M.addEventListener("keydown",f=>{f.key==="Escape"&&j.hasAttribute("open")&&(f.preventDefault(),O()),f.stopPropagation()});for(let f of["input","change","click","paste","keyup","submit"])M.addEventListener(f,h=>h.stopPropagation());y("dismiss").onclick=ut,y("tour").onclick=()=>{let f=C('[data-q="a"]').textContent.includes("重记")?C('[data-q="b"]'):C('[data-q="a"]');ut(),f.scrollIntoView({block:"center",behavior:"auto"}),f.focus({preventScroll:!0})},y("noticeGo").onclick=()=>q("state"),y("pause").onclick=()=>{r=!r,r?mt():et(),d()},y("snap").onclick=()=>{et(),U("已读取当前页面缓存，未主动请求设备。")},R("#store",c?"本机偏好":"仅本页偏好"),u(),q("network"),document.addEventListener("visibilitychange",E),window.addEventListener("pagehide",A),window.addEventListener("pageshow",G),it.observe(document.documentElement,{subtree:!0,childList:!0}),et(),d()}function Ee(){if(document.getElementById(_t))return;let t=document.querySelector(".functions-container"),e=document.querySelector(".container")||document.querySelector("main")||document.body;!t&&!e||Ge(t||e,!t)}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",Ee,{once:!0}):Ee();})();
+</script>
+</body></html>

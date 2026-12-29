@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'">
+<title>澄流 · 1.0.0 使用指南</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f2;color:#1d3c43;font:16px/1.85 "Microsoft YaHei UI","PingFang SC",sans-serif;overflow-wrap:anywhere}
+header{background:#0c353a;color:#d8f7f2}main,nav{max-width:1070px;width:94%;margin:auto}
+nav,.line,.mark,.go{display:flex;align-items:center;flex-wrap:wrap}nav{padding:17px 0;gap:9px 26px}.line{justify-content:space-between;gap:10px}
+nav a{color:#b7e5de;font-weight:600;font-size:14px;text-decoration:none}.mark{font-weight:700;font-size:21px;letter-spacing:1px;gap:12px;margin-right:auto}.mark span{font:600 14px system-ui;color:#b0d7d2}.mark svg{width:27px;color:#84e1ca}a{color:#096c61;text-underline-offset:4px}a:hover{text-decoration:underline}:focus-visible{outline:3px solid #ca810b;outline-offset:4px}
+main{padding:24px 0 43px}.hero{background:linear-gradient(117deg,#104448,#0a655d);border-radius:19px;color:#fff;padding:33px 37px}
+h1,h2,h3,p,ul,ol{margin:0}h1{font-size:33px;letter-spacing:.5px;line-height:1.35}h2{font-size:23px;line-height:1.5;margin-bottom:9px;color:#0f3e41}h3{font-size:18px;color:#146059;margin:23px 0 7px}
+p{margin-top:10px}ul,ol{padding-left:23px}li{padding-left:4px;margin:9px 0}li::marker{font-weight:bold;color:#137269}
+.hero p{font-size:16px;color:#e4f4f0}.go{gap:10px 20px;margin-top:21px}.go a{font-weight:700;border-radius:10px;border:1px solid #69b3a8;padding:9px 16px;color:#effffa;text-decoration:none;font-size:15px}.go .primary{background:#c6fae6;color:#004838;border-color:transparent}.go a:hover{background:#fff;color:#0d514c}
+section{border:1px solid #d9e6e5;margin-top:17px;padding:26px 30px;background:white;border-radius:17px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:18px}
+.card{border:1px solid #d7e5e2;border-radius:14px;padding:20px 21px;background:white;min-width:0}
+.card:only-child{grid-column:1/-1}.card b{font-size:18px;color:#0f4c4c}.card small{font:600 15px system-ui;color:#00725c;background:#def2ec;padding:3px 10px;border-radius:8px}.card p{font-size:15px;margin:8px 0 9px}
+code{background:#edf6f3;color:#145747;border-radius:6px;padding:3px 5px;font:14px/1.65 Consolas,monospace}
+.note{color:#774017;background:#fff3df;border-left:4px solid #c98333;margin-top:18px;padding:12px 17px;font-size:15px;border-radius:0 10px 10px 0}
+table{table-layout:fixed;border-spacing:0;width:100%;font-size:14px;margin:8px 0}th,td{text-align:left;padding:10px 13px;border-bottom:1px solid #dfebe8;vertical-align:top}th{background:#184a4f;color:white}tr:nth-child(even) td{background:#f5f9f8}
+th:nth-child(1){width:26%}th:last-child{width:48%}th:first-child:nth-last-child(2){width:40%}td:first-child{font-weight:bold}td code{background:none;padding:0}
+footer{font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:17px 4px 0}
+@media(max-width:670px){nav{gap:10px 17px;padding:12px 3px}.mark{font-size:18px;width:100%}main{padding-top:12px}.hero,section,.card{padding:18px 16px}.hero p,body{font-size:15px}.choices{grid-template-columns:1fr;gap:10px}.go{gap:9px}h1{font-size:25px}h2{font-size:21px}h3{font-size:17px}th,td{padding:8px 6px;font-size:13px}td code{font-size:12px}.go a{font-size:14px;padding:9px 12px}}
+@media print{nav,.go,footer{display:none}body,section,.hero{background:white!important;color:#111!important}.hero p{color:#111}.card,tr{break-inside:avoid}h2,h3{break-after:avoid}}
+</style></head>
+<body id="top">
+<header><nav aria-label="手册目录"><div class="mark"><svg viewBox="0 0 30 30" aria-hidden="true" fill="none"><path d="M2 16h5l4-11 6 20 4-13 3 4h4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>澄流 <span>v1.0.0</span></div>
+<a href="#guide">使用与回退</a><a href="#privacy">权限与数据</a><a href="#checks">验证记录</a></nav></header>
+<main>
+<div class="hero"><h1>先在电脑上试一遍</h1>
+<p>预览提供虚构的设备读数。记下两个位置，看看信号强度和信噪比有什么变化。</p>
+<div class="go"><a href="dist/Preview.html" class="primary" target="_blank" rel="noopener">打开离线预览 ↗</a><a href="#guide">阅读上手说明</a></div></div>
+<div class="choices"><div class="card"><div class="line"><b>本地助手</b><small>单文件</small></div><p>四个工作区共用一份本地面板，仅读取已提供的数据。</p><code>dist/Qingliu-Local-1.0.0.txt</code></div></div>
+<p class="note">请先完整解压再打开。只有列出的 TXT 是插件。设备正在使用时，建议只用本机预览，不打开真实后台。</p>
+<section id="guide"><h2>上手、安装与回退</h2>
+<h3>第一次打开</h3>
+<p>解压使用包，双击 <code>Start.html</code> 或 <code>dist/Preview.html</code>。顶部应显示「非真机」。演示场景可以反复切换，不需要登录或连接设备。顶部「简单 / 复杂」随时切换，问号可重看帮助。</p>
+<ol>
+<li><strong>比较位置</strong>　在「网络」记下 A，切换到另一个同制式场景，点「取样」再记下 B。接收功率是负数，通常越接近零信号越强。它不能直接说明网速。</li>
+<li><strong>观察温度</strong>　到「状态」查看温度、内存和各核心数据。通过设置开启提醒，阈值只用于观察。处理器占用高时也不会清内存、关闭核心或改动系统。</li>
+<li><strong>练习看流量</strong>　在「流量」保存月预算。前后各记一次快照，到「快照与归档」选择同一设备、同一张卡、同一统计周期的两条记录。导出 JSON 供恢复，CSV 供查阅。快照和区间各最多 120 条。</li>
+<li><strong>整理报表</strong>　使用练习文件 <code>samples/usage.csv</code>，到「流量 → 旧表排行」按报表周期或导出当天查看。备注、分组与排除只改变当前页面。</li>
+<li><strong>查看支持情况</strong>　在「维护」查看字段覆盖情况。缺失值不自动补零。可以导出不含设备标识的兼容性摘要。</li>
+</ol>
+<p>简单和复杂模式共享数据。在设置里可以恢复默认。恢复默认不代替保存，关页前请先导出账本。</p>
+<h3>准备安装时</h3>
+<p>以下步骤只供自行安排维护时参考。设备正在使用或需要保持零更新检查时，继续用离线预览即可。</p>
+<ol>
+<li>先保留现有导出原件，记下名称、顺序和启停状态。已有服务和历史数据可能不在 TXT 中。</li>
+<li>确认管理页和已有脚本可信。选 <code>dist/Qingliu-Local-1.0.0.txt</code>。它包含四个工作区，只需添加一次。 不要把多个文件拼起来，不要导入 HTML、ZIP、示例或源码。</li>
+<li>在插件管理器选择添加插件。若发现同名替换、条目数量变化异常、嵌套注释或脚本未闭合，停止保存。不要直接把新脚本追加到旧包末尾。</li>
+<li>只有确认不会覆盖其他条目时才保存。宿主可能重载网页并执行已有脚本。澄流不要求系统重启、升级或开启调试。</li>
+<li>先看界面和读数，确认字段可用。缺失时保留原状，不要尝试提权或通过升级排障。</li>
+</ol>
+<h3>回退</h3>
+<p>先把想保留的记录另存。仅停用或移除自己本次新增的条目，按原记录核对其他插件，避免覆盖整个列表。恢复默认只作用于插件本地偏好。</p>
+</section>
+<section id="privacy"><h2>权限与数据</h2>
+<h3>离线预览</h3>
+<p>下载并解压，使用本机浏览器打开 <code>dist/Preview.html</code>。模拟页禁用页面外连和外部资源，练习数据全部虚构。无需任何账号、密码或真实配置。请勿把预览 HTML 当作设备插件导入。</p>
+<h3>正式插件</h3>
+<p>程序仅读取当前管理页已经提供的字段，以及手动选择的本地文件。没有设备请求、远程脚本或写入设备的功能。状态提醒、月预算与界面选择保存到本机浏览器。同一页面里的样本和未导出的记录在关闭后丢失。</p>
+<p>维护区的摘要只列各类可用字段数和显示模式，不能据此确认设备权限。整机备份只含用量快照、区间与计算口径。</p>
+<h3>分享与备份</h3>
+<ul>
+<li>不公开原始导出、真实设备名、号码、地址、硬件标识、登录信息、日志正文或本地文件路径。只用虚构示例复现问题。</li>
+<li>即使隐去名称和地址，流量、时间和使用习惯也可能有识别性。上传截图或摘要前仍需自行检查。</li>
+<li>关闭页面前先保存需要的结果。请把私人导出放在项目目录外。代码仓库只应包含合成示例。</li>
+<li>仅在自己信任的页面处理敏感资料。相同页面里的其他脚本可能接触输入、记录或网络请求。</li>
+<li>插件不检查、下载、安装或开关系统更新，也不管理 UFI-TOOLS 的软件版本。若要确保整机没有任何更新检查，请勿进入真实管理页。</li>
+</ul>
+</section>
+<section id="checks"><h2>验证记录 · 1.0.0</h2>
+<p><strong>本版本已通过离线模拟。</strong> 使用 Node.js 26、Playwright 1.62.1 和桌面 Chromium 内核浏览器。浏览器隔离网络、仅使用本地文件及虚构输入，测试中记录的外部请求和未捕获异常均为 0。未接入真实设备。</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>检查范围</th>
+<th>结果</th>
+<th>覆盖内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>静态检查与单元测试</td>
+<td>35 项</td>
+<td>字段选择、异常值、统计边界、报表、归档与脚本边界</td>
+</tr>
+<tr>
+<td>浏览器流程</td>
+<td>17 组</td>
+<td>两种模式、跨区提示、样例下载、错误回退与偏好重载</td>
+</tr>
+<tr>
+<td>布局</td>
+<td>96 次</td>
+<td>四个工作区和流量子页，含桌面与窄屏</td>
+</tr>
+<tr>
+<td>组件封装</td>
+<td>通过</td>
+<td>保持封闭组件，验证键盘切换、重复注入、重载和清理</td>
+</tr>
+<tr>
+<td>一致性</td>
+<td>通过</td>
+<td>两次构建的 TXT 和预览一致，预览包含正式脚本</td>
+</tr>
+</tbody></table></div>
+<p>预览不访问设备。单文件插件在实际页面能显示哪些读数，取决于宿主是否已经提供相关字段。</p>
+<p>模拟覆盖的是这里列出的版本与输入，未验证真实固件、未来管理页或真人上手耗时。</p>
+</section>
+<footer><span><a href="SHA256SUMS.txt">文件摘要</a>　·　<a href="THIRD_PARTY_NOTICES.md">来源与许可</a></span><a href="#top">回到顶部 ↑</a></footer>
+</main></body></html>

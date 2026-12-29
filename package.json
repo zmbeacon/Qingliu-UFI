@@ -1,0 +1,15 @@
+{
+  "name": "qingliu-ufi-local",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "simulate": "node test/browser.mjs",
+    "verify": "node test/run-suite.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

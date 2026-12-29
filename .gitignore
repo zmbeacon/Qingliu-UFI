@@ -1,0 +1,27 @@
+# Generated local artifacts
+node_modules/
+qa/
+coverage/
+.cache/
+.temp/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.tmp
+*.bak
+*.log
+
+# Keep personal material outside the repository
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+private/
+local/
+backups/
+exports/
+*.zip
+UFI-TOOLS_Plugins_*.txt
